@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.DisconnectedClientHelper;
 
 @Slf4j
@@ -95,6 +96,13 @@ public class ApiControllerAdvice {
     public ResponseEntity<ApiResponse<@Nullable Object>> handleConstraintViolationException(ConstraintViolationException e) {
         log.warn("[RequestValidation : ParamConstraintViolated]: message={}", e.getMessage());
         return new ResponseEntity<>(ApiResponse.error(ErrorType.INVALID_ACCESS_PATH, null), HttpStatus.BAD_REQUEST);
+    }
+
+    @NullMarked
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<@Nullable Object>> handleNoResourceFound(NoResourceFoundException e) {
+        log.info("[RequestRouting : ResourceNotFound]: method={} | path={}", e.getHttpMethod(), e.getResourcePath());
+        return new ResponseEntity<>(ApiResponse.error(ErrorType.RESOURCE_NOT_FOUND, null), HttpStatus.NOT_FOUND);
     }
 
     // SSE(text/event-stream) 스트림에서 클라이언트가 연결을 끊으면 emitter.send()가 실패하고,
