@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-10-31 (낯선 곳 체류 재알림 안심존 등록 안내 제거 #305). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-17 (없는 경로 요청 404 처리 #310). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -28,7 +28,7 @@
 
 > CORS: 기본 `/**`는 `client.url`만 허용(credentials true). `/api/v1/site/**`·`/api/v1/admin/inquiries/**`·`/api/v1/admin/site-inquiries/**`는 `client.site-url`을 추가로 허용(credentials false)
 
-> 예외 응답(`ApiControllerAdvice`): AppException → ErrorType 상태, 낙관적 락·DB 제약 위반 409, 요청 검증·바인딩·본문 해석 실패 400, SSE 비동기 요청 종료는 debug 로그만, 클라이언트 연결 끊김은 `ResponseWrite` warn, 그 외 `UnhandledException` 500. 캐시는 `careRelationship` 하나(TTL 10분, JSON 직렬화). `/actuator` 요청은 `http.server.requests` 지표에서 제외
+> 예외 응답(`ApiControllerAdvice`): AppException → ErrorType 상태, 낙관적 락·DB 제약 위반 409, 요청 검증·바인딩·본문 해석 실패 400, 없는 경로(`NoResourceFoundException`) 404 + `RequestRouting` info, SSE 비동기 요청 종료는 debug 로그만, 클라이언트 연결 끊김은 `ResponseWrite` warn, 그 외 `UnhandledException` 500. 캐시는 `careRelationship` 하나(TTL 10분, JSON 직렬화). `/actuator` 요청은 `http.server.requests` 지표에서 제외
 
 > 로그 필드(dev ECS JSON): `config/logging/LogFieldsJsonMembersCustomizer`(`logging.structured.json.customizer`)가 `domain`(앱 로거는 `com.recaring.` 다음 패키지, 외부는 라이브러리명·`springframework`→`spring`), `category`·`detail`(메시지 선두 `[카테고리 : 상세]`)을 추가. `service.version`은 deploy.yml이 `LOGGING_STRUCTURED_ECS_SERVICE_VERSION=SHORT_SHA`로 주입 (#281)
 

@@ -14,6 +14,7 @@
 | `RequestValidation` | 요청 검증·바인딩·본문 해석 실패 400 | `ApiControllerAdvice` |
 | `DataIntegrity` | DB 제약 위반 409 | `ApiControllerAdvice` |
 | `OptimisticLock` | 낙관적 락 충돌 409 | `ApiControllerAdvice` |
+| `RequestRouting` | 존재하지 않는 경로 요청 404 | `ApiControllerAdvice` |
 | `ResponseWrite` | 응답 쓰기 중 클라이언트 연결 끊김 | `ApiControllerAdvice` |
 | `SseEvent` | 위치 SSE 스트림 전송·종료 | `SseEmitterManager`, `ApiControllerAdvice` |
 | `GpsCache` | 최신 GPS Redis 캐시 | `GpsLatestCacheManager`, `GpsLatestCacheListener` |
