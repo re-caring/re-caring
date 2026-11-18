@@ -56,7 +56,7 @@ ${ARG5:-}"
     ;;
 esac
 
-REPO="brian506/re-caring"
+REPO="re-caring/re-caring"
 ASSIGNEE=$(gh api user --jq '.login')
 
 ISSUE_URL=$(gh issue create \

@@ -16,7 +16,7 @@ BODY="$3"
 # Use the actual checked-out branch (any {type}/{N} form), not a reconstructed feature/{N}
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 TYPE="${BRANCH%%/*}"
-REPO="brian506/re-caring"
+REPO="re-caring/re-caring"
 ASSIGNEE=$(gh api user --jq '.login')
 
 # 제목 접두사는 호출자에게 맡기지 않는다 (매번 이슈 번호가 누락되던 원인).

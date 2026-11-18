@@ -87,7 +87,7 @@ bash .claude/skills/deploy/scripts/commit-and-push.sh {N} "{커밋 설명}" {typ
 
 ```bash
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-gh pr list --repo brian506/re-caring --head "$BRANCH" --json number --jq '.[0].number'
+gh pr list --repo re-caring/re-caring --head "$BRANCH" --json number --jq '.[0].number'
 ```
 
 PR 번호가 반환되면 해당 번호를 재사용하고 `create-pr.sh`를 건너뛴다.
