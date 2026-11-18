@@ -10,7 +10,7 @@ if [ -z "${1:-}" ]; then
 fi
 
 PR_NUMBER="$1"
-REPO="brian506/re-caring"
+REPO="re-caring/re-caring"
 
 echo "=== Merging PR #$PR_NUMBER ==="
 gh pr merge "$PR_NUMBER" \

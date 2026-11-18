@@ -38,8 +38,8 @@
 ### 로그 확인
 
 ```bash
-gh run list --repo brian506/re-caring --limit 5
-gh run view {run-id} --repo brian506/re-caring --log-failed
+gh run list --repo re-caring/re-caring --limit 5
+gh run view {run-id} --repo re-caring/re-caring --log-failed
 ```
 
 ### 자주 발생하는 CI 실패 패턴
@@ -70,7 +70,7 @@ gh run view {run-id} --repo brian506/re-caring --log-failed
 ### 로그 확인
 
 ```bash
-gh run view {run-id} --repo brian506/re-caring --log-failed
+gh run view {run-id} --repo re-caring/re-caring --log-failed
 ```
 
 ### 자주 발생하는 배포 실패 패턴

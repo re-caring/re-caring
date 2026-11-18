@@ -10,7 +10,7 @@ if [ -z "${1:-}" ]; then
 fi
 
 PR_NUMBER="$1"
-REPO="brian506/re-caring"
+REPO="re-caring/re-caring"
 
 echo "=== Waiting for CI checks on PR #$PR_NUMBER ==="
 gh pr checks "$PR_NUMBER" --repo "$REPO" --watch
