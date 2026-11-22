@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-21 (배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-22 (관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -236,7 +236,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 | 퍼블릭 서브넷 | 10.0.1.0/24 (2a) — `nginx-server`, `recaring-nat-instance` |
 | 프라이빗 서브넷 | 10.0.2.0/24 (2a, 앱 서버), 10.0.3.0/24 (2c, RDS 서브넷 그룹용) |
 | 외부 송신 | 프라이빗 라우트 테이블 0.0.0.0/0 → NAT 인스턴스(t4g.nano, src/dst check off). NAT Gateway 아님 |
-| 진입 경로 | 클라이언트 → `nginx-server`(EIP, `re-caring.com`) → `http://spring-app.recaring.local:8080`(CloudMap) |
+| 진입 경로 | 클라이언트 → `nginx-server`(EIP, `re-caring.com`) → `http://spring-app.recaring.local:8080`(CloudMap). `/api/v1/admin/assistant/`만 `http://assistant.recaring.local:8081`(CloudMap, 관리자 챗봇)로 보낸다 |
 
 ### EC2
 
@@ -245,6 +245,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 | `recaring-app-server` | t3.medium | 프라이빗(공인 IP 없음) | ECS 컨테이너 인스턴스 — 앱·탐지 엔진·모니터링. 메모리 3.8GB 중 약 1.5GB 사용, 디스크 30GB 중 7.7GB, ECS agent 1.103.2 |
 | `nginx-server` | t3.nano | 퍼블릭(EIP) | ECS `nginx-service`만 실행. EFS(인증서 보관용)로 letsencrypt·webroot 마운트 |
 | `recaring-nat-instance` | t4g.nano | 퍼블릭(EIP) | 프라이빗 서브넷 NAT |
+| `recaring-assistant-server` | t4g.micro (ARM, 1GB) | 프라이빗 10.0.2.0/24 | 관리자 챗봇 전용 ECS 컨테이너 인스턴스(`recaring-assistant-cluster`). 단독 인스턴스(오토스케일링 그룹 없음), swap 1GB, `update-motd` 타이머 끔(부팅 때 dnf가 450MB를 써서) |
 
 앱 서버 접근은 SSM Session Manager만 쓴다. Grafana(3000)도 프라이빗이라 SSM 포트 포워딩으로 연다.
 
@@ -258,6 +259,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 | `nginx-service` | `nginx` | — | mem 128 | `recaring-nginx:latest` | `nginx-server`에만 배치 |
 
 - 앱 비밀값은 SSM Parameter Store `/recaring/*`에서 태스크 정의 `secrets`로 주입한다(DB·JWT·CoolSMS·Firebase·Kakao·Slack 웹훅·Admin 키 등). 일반 env는 `REDIS_HOST`·`REDIS_PORT`·`SPRING_PROFILES_ACTIVE`·`JAVA_OPTS`·`LOGGING_STRUCTURED_ECS_SERVICE_VERSION` 등
+- 관리자 챗봇은 별도 클러스터 `recaring-assistant-cluster`의 `recaring-assistant-service`(태스크 정의 `recaring-assistant-task`, awsvpc·ARM64, mem 512, 포트 8081, CloudMap `assistant.recaring.local`, min 0%/max 100%)다. 코드와 배포는 `re-caring/recaring-assistant` 레포가 맡는다. 본 서버 EC2에 두지 않은 이유: ECS 예약 메모리 기준으로 롤링 배포 중 남는 자리가 300~400MB뿐이다
 - 엔진 이미지는 `:latest`라 새 이미지 푸시 후 `recaring-detection-service`를 강제 재배포해야 반영된다(`flyway-conventions.md` 엔진 영향 테이블 절차)
 
 ### 배포
@@ -271,7 +273,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 
 | 항목 | 값 |
 |---|---|
-| RDS `recaring-db` | PostgreSQL 17.9, db.t4g.micro, gp3 20GB(자동 확장 상한 100GB), Single-AZ(2c), 퍼블릭 접근 없음, `default.postgres17` 파라미터 그룹 |
+| RDS `recaring-db` | PostgreSQL 17.9, db.t4g.micro, gp3 20GB(자동 확장 상한 100GB), Single-AZ(2c), 퍼블릭 접근 없음, `default.postgres17` 파라미터 그룹. 데이터베이스 `recaring`(서버·엔진)과 `recaring_assistant`(관리자 챗봇 전용 계정, 서버 DB 테이블 권한 없음) |
 | RDS 백업·관측 | 자동 백업 보관 **1일**, Performance Insights **꺼짐** |
 | ElastiCache `recaring-redis` | Valkey, cache.t3.micro **노드 1개**(레플리카·자동 장애조치 없음). 전송 암호화(TLS), AUTH 없음. 노드 장애 시 캐시·GPS 최신 위치·Stream이 함께 멈춘다 |
 | EFS | 인증서(letsencrypt·certbot webroot) 보관 전용 |
@@ -296,17 +298,19 @@ Redis TODO: AUTH 토큰 적용 검토(prod 전 SEC-001), `maxmemory-policy`가 S
 | `/ecs/recaring` | 120일 |
 | `/ecs/recaring-detection` | 30일 |
 | `/ecs/nginx` | 7일 |
+| `/ecs/recaring-assistant` | 30일 |
 | `/ecs/certbot` | 무기한 |
 | `/ecs/redis` | 30일 (비어 있음, 잔재) |
 
 - Prometheus 잡: 리포는 `recaring`(`spring-app.recaring.local:8080`)·`node`. **EC2 호스트 설정에는 제거된 `redis`(redis-exporter:9121) 잡이 아직 남아 있다** — 호스트 설정이 리포와 어긋남
 - Grafana 알림 규칙은 `recaring-error-log` 하나(`logback_events_total{level="error"}` 5분). 이상탐지 스트림 지표에는 규칙이 없다
-- ECR 리포: `re-caring-api`, `recaring-detection-detect`, `recaring-detection-train`, `recaring-nginx`, `recaring-certbot`, `recaring-redis`(잔재)
+- ECR 리포: `re-caring-api`, `recaring-assistant`, `recaring-detection-detect`, `recaring-detection-train`, `recaring-nginx`, `recaring-certbot`, `recaring-redis`(잔재)
 
 ### 보안 그룹 관찰
 
 - 앱 SG(`recaring-recaring-app-sg`): 8080 ← nginx SG·self·k6 SG, 6379·443 ← 10.0.0.0/16
-- `nginx-sg`: 22 ← CIDR 3개(EC2 Instance Connect 대역 포함). SSM 전용 규칙과 어긋남
+- `nginx-sg`: 22 ← CIDR 3개(EC2 Instance Connect 대역 포함). SSM 전용 규칙과 어긋남. 아웃바운드도 제한돼 있다(8080 → 앱 SG, 8081 → `recaring-assistant-sg`, 443, EFS 2049, 22 → VPC)
+- `recaring-assistant-sg`(챗봇 태스크): 8081 ← nginx SG. RDS 5432·Redis 6379 SG가 이 그룹을 허용한다. 챗봇 EC2 자체는 `recaring-assistant-host-sg`(인바운드 없음)
 - `k6-sg`: 22 ← 0.0.0.0/0, 그리고 앱 8080·RDS 5432에 허용돼 있음 — 부하 테스트 잔재
 - `recaring-app-sg`(이름 다른 옛 SG): 22 ← 0.0.0.0/0. 실행 중 인스턴스에는 붙어 있지 않음
 - 앱 태스크 정의에 `GRAFANA_DB_PASSWORD`가 `secrets`가 아닌 일반 env로 들어 있다
