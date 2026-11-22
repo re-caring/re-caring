@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-22 (관리자 챗봇 nginx 경로·전용 EC2 #316). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-22 (관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -265,6 +265,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 ### 배포
 
 - `deploy.yml`: develop에 PR 머지 시 `clean test`(단위만) → 빌드 → ECR `re-caring-api:{SHORT_SHA}` 푸시 → 현재 `recaring-task` 리비전을 렌더링 → 서비스 롤링 배포(wait-for-stability)
+- 서비스 배포가 끝나면 `re-caring/recaring-assistant`에 `repository_dispatch`(`source-deployed`)를 보낸다. 챗봇이 이 레포의 코드 사본을 이미지에 넣고 읽기 때문에 새 코드로 다시 빌드시키는 신호다. 시크릿 `ASSISTANT_DISPATCH_TOKEN`을 쓰고, 실패해도 배포는 계속된다(`continue-on-error`) — 토큰이 만료되면 조용히 멈추므로 챗봇 쪽 주간 빌드가 안전망이다
 - nginx: `nginx/**` 변경 시 `:latest` 푸시 + force-new-deployment
 - `ci-check.yml`: PR 검사. **통합 테스트(`integrationTest`)는 CI에서 돌지 않는다** — 로컬에서 확인 필요
 

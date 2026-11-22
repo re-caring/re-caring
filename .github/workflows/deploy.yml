@@ -93,6 +93,16 @@ jobs:
           cluster: recaring-cluster
           wait-for-service-stability: true
 
+      - name: Notify assistant of deployed source
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.ASSISTANT_DISPATCH_TOKEN }}
+        run: |
+          gh api repos/re-caring/recaring-assistant/dispatches \
+            -f event_type=source-deployed \
+            -f "client_payload[repo]=server" \
+            -f "client_payload[sha]=${{ github.sha }}"
+
       - name: Build & Push nginx image to ECR
         if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.nginx == 'true'
         run: |
