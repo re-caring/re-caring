@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-22 (관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-22 (챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -236,7 +236,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 | 퍼블릭 서브넷 | 10.0.1.0/24 (2a) — `nginx-server`, `recaring-nat-instance` |
 | 프라이빗 서브넷 | 10.0.2.0/24 (2a, 앱 서버), 10.0.3.0/24 (2c, RDS 서브넷 그룹용) |
 | 외부 송신 | 프라이빗 라우트 테이블 0.0.0.0/0 → NAT 인스턴스(t4g.nano, src/dst check off). NAT Gateway 아님 |
-| 진입 경로 | 클라이언트 → `nginx-server`(EIP, `re-caring.com`) → `http://spring-app.recaring.local:8080`(CloudMap). `/api/v1/admin/assistant/`만 `http://assistant.recaring.local:8081`(CloudMap, 관리자 챗봇)로 보낸다 |
+| 진입 경로 | 클라이언트 → `nginx-server`(EIP, `re-caring.com`) → `http://spring-app.recaring.local:8080`(CloudMap). `/api/v1/admin/assistant/`만 `http://admin-assistant.recaring.local:8081`(CloudMap, 관리자 챗봇)로 보낸다 |
 
 ### EC2
 
@@ -259,7 +259,7 @@ AWS CLI·SSM 읽기 전용 조회와 콘솔 확인(ElastiCache·EventBridge Sche
 | `nginx-service` | `nginx` | — | mem 128 | `recaring-nginx:latest` | `nginx-server`에만 배치 |
 
 - 앱 비밀값은 SSM Parameter Store `/recaring/*`에서 태스크 정의 `secrets`로 주입한다(DB·JWT·CoolSMS·Firebase·Kakao·Slack 웹훅·Admin 키 등). 일반 env는 `REDIS_HOST`·`REDIS_PORT`·`SPRING_PROFILES_ACTIVE`·`JAVA_OPTS`·`LOGGING_STRUCTURED_ECS_SERVICE_VERSION` 등
-- 관리자 챗봇은 별도 클러스터 `recaring-assistant-cluster`의 `recaring-assistant-service`(태스크 정의 `recaring-assistant-task`, awsvpc·ARM64, mem 512, 포트 8081, CloudMap `assistant.recaring.local`, min 0%/max 100%)다. 코드와 배포는 `re-caring/recaring-assistant` 레포가 맡는다. 본 서버 EC2에 두지 않은 이유: ECS 예약 메모리 기준으로 롤링 배포 중 남는 자리가 300~400MB뿐이다
+- 관리자 챗봇은 별도 클러스터 `recaring-assistant-cluster`의 `recaring-assistant-service`(태스크 정의 `recaring-assistant-task`, awsvpc·ARM64, mem 512, 포트 8081, CloudMap `admin-assistant.recaring.local`, min 0%/max 100%)다. 코드와 배포는 `re-caring/recaring-assistant` 레포가 맡는다. 본 서버 EC2에 두지 않은 이유: ECS 예약 메모리 기준으로 롤링 배포 중 남는 자리가 300~400MB뿐이다
 - 엔진 이미지는 `:latest`라 새 이미지 푸시 후 `recaring-detection-service`를 강제 재배포해야 반영된다(`flyway-conventions.md` 엔진 영향 테이블 절차)
 
 ### 배포
