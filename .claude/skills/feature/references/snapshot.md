@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-22 (챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-24 (gps_histories 월 파티션 2026_12~2027_05 추가 #320, 챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -529,7 +529,7 @@ AnomalyDetectionConsumer(수동 ACK)
 | 19 | 웹 문의 목록 페이징 없음 | `GET /api/v1/site/inquiries` | 전체를 내려주고 프론트가 6개씩 나눈다. 건수가 늘면 커서 페이징으로 바꿔야 한다 |
 | 20 | 엔티티 TODO 인덱스는 후보 목록 | `Inquiry`, `DesignatedAvatar`, `RefreshToken`, `Notification`, `AnomalyDetection`, `GpsHistory`, `SafeZone`, `SiteInquiry` | 데이터가 적어 seq scan으로 충분하므로 미리 만들지 않는다. dev 보조 인덱스는 `idx_gps_ward_recorded`·`idx_member_withdrawal_member_key`뿐이고, UNIQUE 키(`token`, `notification_key`, `inquiry_key` 등)는 제약 인덱스가 있다. 느린 쿼리(`log_slow_query` 500ms·Performance Insights)가 확인되면 해당 TODO를 마이그레이션으로 만든다(큰 테이블은 `CONCURRENTLY` + `executeInTransaction=false`). 먼저 지켜볼 후보: 알림함 커서 조회 `notifications(recipient_member_key, notification_id DESC)`. 단, `safe_zones(ward_member_key)`는 GPS 1건마다 조회되므로 우선 후보. `WardDeviceToken`·`MemberWithdrawal`의 TODO는 이미 UNIQUE·보조 인덱스가 있어 지워도 된다 |
 | 22 | prod Flyway 미적용 | `application-prod.yml` | `spring.flyway.enabled: false`. prod 전환 시 dev처럼 스키마를 대조하고 `baseline-on-migrate`·`baseline-version: 1`을 켠다 |
-| 23 | **`gps_histories` 월 파티션 수동 생성 (긴급)** | dev RDS | `recorded_at` 월별 RANGE 파티션이 2026_08~2026_11 + default까지만 있다. **2026-12-01부터 모든 GPS가 default 파티션으로 들어간다.** default에 행이 쌓인 뒤에는 해당 월 파티션을 만들 때 행 이동이 필요해진다. 월 파티션 생성 수단(마이그레이션·배치·pg_partman) 결정 필요 |
+| 23 | `gps_histories` 월 파티션 수동 생성 | `db/migration` | `recorded_at` 월별 RANGE 파티션이 2026_08~2027_05 + default까지 있다(2026_12~2027_05는 V3, #320). **2027-06-01 전에 다음 파티션을 마이그레이션으로 추가해야 한다** — 안 하면 그 뒤 GPS가 default 파티션으로 들어가고, default에 해당 범위 행이 생기면 그 월 파티션 생성이 실패해 행 이동이 필요해진다. 자동 생성 수단(배치·pg_partman) 결정 필요 |
 | 24 | **탈퇴한 대상자의 Device Token이 최대 30일 유효** | `MemberWithdrawalManager` | 탈퇴 시 `ward_device_tokens` 행은 지우지만 `deviceToken:{token}` Redis 캐시는 비우지 않는다. `DeviceTokenAuthFilter`가 캐시를 먼저 보므로 TTL(30일) 동안 탈퇴 회원 키로 GPS 수신이 통과한다 |
 | 25 | SMS 인증코드 오답 횟수 제한 없음 | `PhoneVerificationService.verifyCode` | 발송은 번호당 10분 5회(`SmsRateLimitValidator`)로 막지만, 검증은 틀려도 `phone:verify:{phone}` 키를 지우거나 횟수를 세지 않는다. 6자리 코드 하나를 TTL 5분 동안 무제한으로 맞혀 볼 수 있다. 개선안: 오답 N회 시 코드 삭제 |
 | 26 | 로컬 로그인 시도 제한 없음 | `LocalAuthService` | 계정·IP별 실패 횟수 제한·잠금이 없다 |
