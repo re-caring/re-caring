@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-24 (gps_histories 월 파티션 2026_12~2027_05 추가 #320, 챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-11-30 (관계 해제·탈퇴 후 남는 알림함과 좌표 명시, gps_histories 월 파티션 2026_12~2027_05 추가 #320, 챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -137,7 +137,7 @@
 | Inquiry | inquiries | inquiryKey(UUID, UNIQUE), memberKey, category(4종), title(50), content(1000), status(WAITING/ANSWERED), answer(2000, nullable), answeredAt(nullable). 탈퇴 시 hard-delete. 인덱스 TODO `(member_key, inquiry_id DESC)`·`(status, inquiry_id)` (#20) |
 | SiteInquiry | site_inquiries | inquiryKey(UUID, UNIQUE), category(4종), title(50), content(1000), email(100), phone(20, nullable), isSecret, passwordHash(BCrypt, nullable), status(WAITING/ANSWERED), answer(2000, nullable), answeredAt(nullable). 회원과 무관. 인덱스 TODO `(status, site_inquiry_id)` |
 
-**회원 탈퇴 정리** (`MemberWithdrawalManager`, @Transactional): 비밀번호 확인 → `member_withdrawal` 기록 → 한 트랜잭션에서 hard-delete: `refresh_token`, `local_auth`, `oauth`, `members_terms_agreements`, `fcm_device_tokens`, `notification_settings`, 케어 관계·`designated_avatars`(`leaveAllCare`), `care_invitation`, `gps_histories`, `anomaly_detections`, `location_settings`, `safe_zones`, `safe_zone_states`, `ward_device_tokens`, `inquiries`, `members`. Redis는 `gps:latest`·`gps:display`·`device:battery`·`anomaly:ack`를 지운다. **남는 것**: `notifications`(#149), `login_history`(미사용), Redis `deviceToken:{token}` 캐시(기술 부채 #24)
+**회원 탈퇴 정리** (`MemberWithdrawalManager`, @Transactional): 비밀번호 확인 → `member_withdrawal` 기록 → 한 트랜잭션에서 hard-delete: `refresh_token`, `local_auth`, `oauth`, `members_terms_agreements`, `fcm_device_tokens`, `notification_settings`, 케어 관계·`designated_avatars`(`leaveAllCare`), `care_invitation`, `gps_histories`, `anomaly_detections`, `location_settings`, `safe_zones`, `safe_zone_states`, `ward_device_tokens`, `inquiries`, `members`. Redis는 `gps:latest`·`gps:display`·`device:battery`·`anomaly:ack`를 지운다. **남는 것**: `notifications`(#149 — 그 회원이 받은 알림함. 이상탐지·안심존·위험존·위치 수집 중단 알림은 `dataPayload`에 대상자 좌표가 들어 있다), `login_history`(미사용), Redis `deviceToken:{token}` 캐시(기술 부채 #24)
 
 ## 케어 역할(CareRole) — 보호자-대상자 (#242)
 
@@ -180,6 +180,8 @@ SSE에서 `recordedAt` 간격으로 솎아 보낸다(허용 오차 10초).
 **케어 관계가 끊겨도 대상자 데이터는 남는다** — `safe_zones`·
 `ward_device_tokens`·`gps_histories`·`anomaly_detections`. **의도한 동작이다.** 새 보호자가 등록되면 이전 안심존과
 이력을 그대로 물려받는다. 대상자를 기준으로 쌓인 데이터라 보호자가 바뀐다고 초기화할 이유가 없다는 판단.
+끊은 보호자의 알림함(`notifications`)도 지우지 않는다. 목록 조회가 수신자 기준이라 관계가 끊긴 뒤에도 예전 알림을 계속 볼 수 있고,
+이상탐지·안심존·위험존·위치 수집 중단 알림에는 대상자 좌표가 들어 있다.
 
 안심존 단건 조회·수정·삭제는 `(safeZoneKey, wardMemberKey)` 쌍으로 스코프한다. `safeZoneKey`만으로 찾으면
 경로의 `wardKey`로 인가를 통과한 뒤 **다른 대상자의 안심존**을 읽고 고치고 지울 수 있다 —
