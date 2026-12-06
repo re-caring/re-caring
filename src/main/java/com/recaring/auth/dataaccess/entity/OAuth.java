@@ -29,7 +29,6 @@ public class OAuth extends BaseEntity {
     @Column(nullable = false, length = 10)
     private OAuthProvider provider;
 
-    // 고유 번호
     @Column(name = "provider_member_id", nullable = false)
     private String providerMemberId;
 

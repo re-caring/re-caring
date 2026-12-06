@@ -40,7 +40,6 @@ public record SafeZoneObservation(
                 .collect(toCollection(LinkedHashSet::new));
     }
 
-    // 직전과 버전이 같은 존은 히스테리시스로 판정하고, 새로 생겼거나 바뀐 존은 지금 위치로 기준선만 세운다.
     public Set<String> resolve(Set<String> previousKeys, Set<String> comparableKeys) {
         return zoneVersions.keySet().stream()
                 .filter(key -> comparableKeys.contains(key)

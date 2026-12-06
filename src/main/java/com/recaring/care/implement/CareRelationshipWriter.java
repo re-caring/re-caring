@@ -21,10 +21,6 @@ public class CareRelationshipWriter {
     private final MemberReader memberReader;
     private final CareRelationshipValidator relationshipValidator;
 
-    /**
-     * 보호자 쪽 대상자 한도와 대상자 쪽 인원 한도를 함께 보므로 두 회원을 모두 잠근다.
-     * 수락자가 대상자든 보호자든 같은 순서로 잠가야 교차 수락에서 교착이 생기지 않는다.
-     */
     @CacheEvict(value = "careRelationship", allEntries = true)
     @Transactional
     public void register(CareRelationshipRegistration registration) {

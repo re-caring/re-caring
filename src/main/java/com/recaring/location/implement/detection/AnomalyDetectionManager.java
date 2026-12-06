@@ -72,7 +72,6 @@ public class AnomalyDetectionManager {
             anomalyAcknowledgementManager.delete(alert.wardMemberKey());
             return;
         }
-        // 푸시하지 않은 재알림으로 보호자 확인이 풀리면 안 된다.
         if (alert.isPushed()) {
             anomalyAcknowledgementManager.reset(alert.wardMemberKey(), alert.event().eventId());
         }

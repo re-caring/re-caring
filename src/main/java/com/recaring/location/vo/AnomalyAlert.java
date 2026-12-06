@@ -3,7 +3,6 @@ package com.recaring.location.vo;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-// event·reasonCode가 null이면 사건 단위 출력 이전 형식(evidence만 있는 메시지)이다.
 public record AnomalyAlert(
         String wardMemberKey,
         DetectionType detectionType,

@@ -27,7 +27,6 @@ public class NotificationSettingReader {
         return NotificationSettings.from(setting);
     }
 
-    // 설정 행이 없는 보호자는 기본값(전부 켜짐)으로 본다. 첫 알림을 놓치지 않기 위함이다.
     public List<CaregiverInfo> filterRecipients(
             String wardKey,
             List<CaregiverInfo> caregivers,
@@ -40,7 +39,6 @@ public class NotificationSettingReader {
                 .toList();
     }
 
-    // 설정 행이 없는 보호자는 고른 잔량이 없어 판정할 것이 없으므로 결과에서 빠진다.
     public Map<String, BatteryNotificationSetting> findBatterySettings(String wardKey) {
         return notificationSettingRepository.findAllByWardMemberKey(wardKey).stream()
                 .collect(Collectors.toMap(

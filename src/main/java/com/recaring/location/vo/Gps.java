@@ -31,7 +31,6 @@ public record Gps(
                 entity.getSpeed(), entity.getMeasuredAt());
     }
 
-    // 기기가 좌표를 측정한 시각. 기기가 보고하지 않았을 때만 서버 수신 시각으로 대체한다.
     public LocalDateTime occurredAt() {
         return measuredAt != null ? measuredAt : recordedAt;
     }
@@ -40,7 +39,6 @@ public record Gps(
         return accuracy == null || accuracy <= MAX_ACCURACY_METERS;
     }
 
-    // 기준점 만료는 서버 수신 시각으로 잰다. 기기 시계가 틀어져도 잘못된 기준점에 계속 묶이지 않게 하기 위함이다.
     public boolean isDisplayableAfter(Gps anchor) {
         if (!isAccurate()) {
             return false;

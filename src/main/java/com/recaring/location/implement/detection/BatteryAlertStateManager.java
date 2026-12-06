@@ -10,10 +10,6 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 배터리 알림 중복 방지 상태. 보호자마다 고른 잔량이 달라 상태도 보호자별로 둔다.
- * 대상자 하나를 한 해시로 묶어(field = 보호자 key) 판정 한 번에 한 번만 읽고, 대상자 탈퇴 시 한 번에 지운다.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,7 +32,6 @@ public class BatteryAlertStateManager {
         return states;
     }
 
-    // 재알림 방지 상태는 남은 값을 지워야 다음 판정이 옛 값을 보지 않는다
     public void save(String wardKey, String caregiverKey, BatteryAlertState state) {
         Integer threshold = state.lastNotifiedThreshold();
         if (threshold == null) {

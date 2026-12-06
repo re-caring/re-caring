@@ -62,18 +62,12 @@ public class RedisStreamConfig {
                 .build();
     }
 
-    // 그룹은 자동 생성되지 않는다. 없으면 XREADGROUP이 NOGROUP으로 실패한다.
-    // createGroup은 스트림이 없으면 MKSTREAM으로 함께 만든다. 엔진이 첫 결과를 넣기 전에 기동해도 된다.
-    // 시작 지점은 '$'(그룹 생성 이후 도착분만)다. 이미 쌓인 지난 알림을 뒤늦게 몰아 보내지 않기 위함이다.
     private void createGroupIfAbsent(StringRedisTemplate redisTemplate) {
         try {
             redisTemplate.opsForStream().createGroup(
                     AnomalyStreamProperties.STREAM_KEY, AnomalyStreamProperties.GROUP_NAME);
             log.info("[AnomalyStream : ConsumerGroupCreated]: group={}", AnomalyStreamProperties.GROUP_NAME);
         } catch (DataAccessException e) {
-            // BUSYGROUP은 이미 있다는 뜻이라 정상이다. 재기동·다중 태스크마다 발생하므로 여기서 던지면
-            // 두 번째 배포부터 기동이 막힌다. 그 외(연결 실패 등)는 컨슈머만 못 뜨고 GPS 수신은 살아 있어야 하므로
-            // 기동을 막지 않고 error로만 남긴다.
             if (isGroupAlreadyExists(e)) {
                 log.info("[AnomalyStream : ConsumerGroupExists]: group={}", AnomalyStreamProperties.GROUP_NAME);
                 return;

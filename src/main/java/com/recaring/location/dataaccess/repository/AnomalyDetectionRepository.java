@@ -14,8 +14,6 @@ import java.util.Optional;
 
 public interface AnomalyDetectionRepository extends JpaRepository<AnomalyDetection, Long> {
 
-    // uk_anomaly_detections_ward_type_recorded_kind(NULLS NOT DISTINCT)가 멱등 키다. 같은 좌표에서 나온 알림과 EVENT_END는
-    // alert_kind로 구분된다. 재배달된 중복은 0을 돌려주고, 신규 저장만 1이 된다.
     @Modifying
     @Query(
             value = """

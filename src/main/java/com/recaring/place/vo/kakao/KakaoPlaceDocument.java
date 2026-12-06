@@ -13,7 +13,6 @@ public record KakaoPlaceDocument(
         String x,
         String y
 ) {
-    // id는 병합 시 중복 제거 키라, 없으면 같은 장소가 두 건으로 남는다.
     public boolean isConvertible() {
         return id != null && !id.isBlank()
                 && placeName != null && !placeName.isBlank()

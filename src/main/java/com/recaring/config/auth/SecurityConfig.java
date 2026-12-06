@@ -56,9 +56,6 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(authorize -> authorize
-                        // SSE 등 async 요청 완료 시 컨테이너가 ASYNC/ERROR 디스패치로 필터 체인을 재실행한다.
-                        // 이때 SecurityContext가 비어 있어 AuthorizationFilter가 원래 경로를 다시 인가하려다
-                        // Access Denied를 던진다. 내부 디스패치는 인가 대상에서 제외한다 (최초 REQUEST 인가는 유지).
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 mvc.matcher("/api/v1/auth/sign-up"),
@@ -69,13 +66,10 @@ public class SecurityConfig {
                                 mvc.matcher("/api/v1/auth/sign-out"),
                                 mvc.matcher("/api/v1/auth/phone/send-code"),
                                 mvc.matcher("/api/v1/auth/phone/verify"),
-                                // 로그인할 수 없는 사용자가 쓰는 복구 경로 — SMS 인증이 본인 확인을 대신한다
                                 mvc.matcher("/api/v1/auth/password"),
-                                // 소개 웹사이트 문의 게시판 — 비회원이 쓴다. 비밀글은 문의별 비밀번호로 보호한다
                                 mvc.matcher(HttpMethod.POST, "/api/v1/site/inquiries"),
                                 mvc.matcher(HttpMethod.GET,  "/api/v1/site/inquiries"),
                                 mvc.matcher(HttpMethod.POST, "/api/v1/site/inquiries/{inquiryKey}/view"),
-                                // Swagger UI
                                 mvc.matcher("/swagger-ui/**"),
                                 mvc.matcher("/swagger-ui.html"),
                                 mvc.matcher("/v3/api-docs/**"),
@@ -88,14 +82,12 @@ public class SecurityConfig {
 
                         .requestMatchers(mvc.matcher("/api/v1/admin/**")).hasRole("ADMIN")
 
-                        // WARD 전용
                         .requestMatchers(
                                 mvc.matcher(HttpMethod.POST, "/api/v1/location/gps"),
                                 mvc.matcher(HttpMethod.GET,  "/api/v1/location/settings/collection-interval/me"),
                                 mvc.matcher(HttpMethod.POST, "/api/v1/device/token")
                         ).hasRole("WARD")
 
-                        // GUARDIAN 전용 (보호자만 접근 가능)
                         .requestMatchers(
                                 mvc.matcher(HttpMethod.POST, "/api/v1/care/requests/ward"),
                                 mvc.matcher(HttpMethod.POST, "/api/v1/care/requests/guardian"),
@@ -108,7 +100,6 @@ public class SecurityConfig {
                                 mvc.matcher(HttpMethod.GET,  "/api/v1/location/settings/{wardKey}/collection-interval"),
                                 mvc.matcher(HttpMethod.PATCH, "/api/v1/location/settings/{wardKey}/collection-interval"),
                                 mvc.matcher(HttpMethod.GET,  "/api/v1/location/anomaly-events/{wardKey}/route"),
-                                // SafeZone
                                 mvc.matcher(HttpMethod.POST,   "/api/v1/care/wards/{wardKey}/safe-zones"),
                                 mvc.matcher(HttpMethod.GET,    "/api/v1/care/wards/{wardKey}/safe-zones"),
                                 mvc.matcher(HttpMethod.GET,    "/api/v1/care/wards/{wardKey}/safe-zones/{safeZoneKey}"),
@@ -116,11 +107,8 @@ public class SecurityConfig {
                                 mvc.matcher(HttpMethod.DELETE, "/api/v1/care/wards/{wardKey}/safe-zones/{safeZoneKey}")
                         ).hasRole("GUARDIAN")
 
-                        // GUARDIAN + WARD 모두 접근 가능
                         .requestMatchers(
-                                // WARD도 케어 초대 등 본인 대상 알림을 푸시로 받기 위해 FCM 토큰을 등록한다
                                 mvc.matcher(HttpMethod.PUT,   "/api/v1/notifications/device-tokens"),
-                                // WARD는 자신이 관리하는 대상자가 없어 빈 목록을 받는다 (컨트롤러가 역할 무관 처리)
                                 mvc.matcher(HttpMethod.GET,   "/api/v1/care/wards"),
                                 mvc.matcher(HttpMethod.GET,   "/api/v1/care/requests/received"),
                                 mvc.matcher(HttpMethod.PATCH, "/api/v1/care/requests/{requestKey}/accept"),
@@ -133,7 +121,6 @@ public class SecurityConfig {
                                 mvc.matcher(HttpMethod.PATCH, "/api/v1/notifications/settings/{wardKey}/anomaly"),
                                 mvc.matcher(HttpMethod.PATCH, "/api/v1/notifications/settings/{wardKey}/emergency-call"),
                                 mvc.matcher(HttpMethod.PATCH, "/api/v1/notifications/settings/{wardKey}/battery"),
-                                // 안심존 등록 화면의 장소 검색 (카카오 로컬 API 프록시)
                                 mvc.matcher(HttpMethod.GET,   "/api/v1/places/search"),
                                 mvc.matcher(HttpMethod.POST,  "/api/v1/inquiries"),
                                 mvc.matcher(HttpMethod.GET,   "/api/v1/inquiries/me")

@@ -27,13 +27,13 @@ public class CareInvitation extends BaseEntity {
     private String requestKey;
 
     @Column(nullable = false)
-    private String requesterMemberKey; // 대상자 추가 요청을 보낸 보호자
+    private String requesterMemberKey;
 
     @Column(nullable = false)
-    private String targetMemberKey; // 요청을 받은 상대 (보호자 or 보호 대상자)
+    private String targetMemberKey;
 
     @Column(nullable = false)
-    private String wardMemberKey; // 보호 대상자
+    private String wardMemberKey;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -70,10 +70,6 @@ public class CareInvitation extends BaseEntity {
         return this.targetMemberKey;
     }
 
-    /**
-     * 초대 대상(target)이 어떤 역할로 요청받았는지 반환한다.
-     * target == ward 이면 보호 대상자, 그 외에는 보호자다.
-     */
     public CarePartyRole targetRole() {
         if (this.targetMemberKey.equals(this.wardMemberKey)) {
             return CarePartyRole.WARD;

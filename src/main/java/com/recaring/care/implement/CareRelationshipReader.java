@@ -44,9 +44,6 @@ public class CareRelationshipReader {
         return careRelationshipRepository.findAllWardMemberKeys();
     }
 
-    /**
-     * 알림 수신자 판정 등 보는 사람이 없는 경로. 지정 아바타는 채우지 않는다.
-     */
     public List<CaregiverInfo> findCaregiverInfos(String wardKey) {
         return findCaregiverInfos(wardKey, Map.of());
     }

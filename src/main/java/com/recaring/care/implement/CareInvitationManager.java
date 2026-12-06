@@ -41,7 +41,6 @@ public class CareInvitationManager {
         eventPublisher.publishEvent(new CareInvitationSentEvent(saved.requestKey(), saved.targetMemberKey(), saved.requesterMemberKey(), saved.targetRole()));
     }
 
-    // 보호자 추가
     @Transactional
     public void sendGuardianInvitation(String requesterKey, String phoneNumber, String wardMemberKey) {
         MemberInfo newGuardian = memberReader.findByPhone(new PhoneNumber(phoneNumber));
@@ -53,7 +52,6 @@ public class CareInvitationManager {
         eventPublisher.publishEvent(new CareInvitationSentEvent(saved.requestKey(), saved.targetMemberKey(), saved.requesterMemberKey(), saved.targetRole()));
     }
 
-    // 요청 수락
     @Transactional
     public void accept(String requestKey, String memberKey) {
         CareInvitationInfo invitation = careInvitationReader.findInvitationForRecipient(requestKey, memberKey);
@@ -98,7 +96,6 @@ public class CareInvitationManager {
         }
     }
 
-    // 대상자에게는 여러 보호자가 각자 요청을 보낼 수 있으므로 같은 요청자의 대기 요청만 막는다.
     private void validateNoPendingWardRequest(NewCareInvitation invitation) {
         if (careInvitationReader.existsPendingWardRequest(invitation.requesterMemberKey(), invitation.wardMemberKey())) {
             throw new AppException(ErrorType.ALREADY_PENDING_CARE_REQUEST);

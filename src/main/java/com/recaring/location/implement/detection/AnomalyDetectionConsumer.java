@@ -30,7 +30,6 @@ public class AnomalyDetectionConsumer implements StreamListener<String, MapRecor
     public void onMessage(MapRecord<String, String, String> record) {
         Optional<AnomalyAlert> alert = anomalyDetectionParser.parse(record.getValue());
 
-        // 해석할 수 없는 메시지는 버림
         if (alert.isEmpty()) {
             acknowledge(record);
             return;
@@ -63,7 +62,6 @@ public class AnomalyDetectionConsumer implements StreamListener<String, MapRecor
 
     private boolean recordAndAcknowledge(MapRecord<String, String, String> record, AnomalyAlert alert, int attempt) {
         try {
-            // 탐지 저장과 알림이 끝난 뒤에 ACK해야 도중에 죽어도 PEL 회수로 복구된다.
             anomalyDetectionManager.record(alert);
         } catch (RuntimeException e) {
             log.warn("[AnomalyResult : ProcessFailed]: wardMemberKey={} | detectionType={} | attempt={}",

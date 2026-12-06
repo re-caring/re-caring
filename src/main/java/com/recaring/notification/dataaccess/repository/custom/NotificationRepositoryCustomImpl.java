@@ -14,7 +14,6 @@ public class NotificationRepositoryCustomImpl extends QuerydslRepositorySupport
         super(Notification.class);
     }
 
-    // size + 1건을 조회해 다음 페이지 존재 여부를 판정한다 (별도 count 쿼리 없음).
     @Override
     public List<Notification> findSliceByRecipient(String recipientMemberKey, Long cursorId, int size) {
         return selectFrom(notification)

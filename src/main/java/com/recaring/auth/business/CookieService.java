@@ -16,7 +16,7 @@ public class CookieService {
     private static final String COOKIE_NAME = "refresh_token";
 
     @Value("${jwt.refresh.expiration}")
-    private long refreshExpiration; // ms 단위
+    private long refreshExpiration;
 
     public ResponseCookie create(String token) {
         return ResponseCookie.from(COOKIE_NAME, token)
@@ -39,7 +39,6 @@ public class CookieService {
                 .orElseThrow(() -> new AppException(ErrorType.REQUIRED_AUTH));
     }
 
-    // 쿠키 만료
     public ResponseCookie expire() {
         return ResponseCookie.from(COOKIE_NAME, "")
                 .httpOnly(true)

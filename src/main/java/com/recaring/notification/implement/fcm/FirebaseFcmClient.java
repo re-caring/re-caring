@@ -28,10 +28,8 @@ public class FirebaseFcmClient implements FcmClient {
 
     private static final int MAX_ATTEMPTS = 2;
 
-    // MulticastMessage.build()가 500개를 넘기면 IllegalArgumentException을 던진다.
     private static final int MAX_TOKENS_PER_REQUEST = 500;
 
-    // 503은 SDK가 이미 4회 재시도한다. 여기서 다시 잡는 것은 그마저 소진된 뒤의 마지막 한 번이다.
     private static final Set<ErrorCode> RETRYABLE_ERROR_CODES =
             EnumSet.of(ErrorCode.UNAVAILABLE, ErrorCode.INTERNAL, ErrorCode.DEADLINE_EXCEEDED);
 

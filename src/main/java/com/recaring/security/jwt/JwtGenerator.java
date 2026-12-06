@@ -35,7 +35,6 @@ public class JwtGenerator {
         return new Jwt(createAccessToken(payload), createRefreshToken(payload));
     }
 
-
     private String createAccessToken(TokenPayload payload) {
         return Jwts.builder()
                 .subject(payload.memberKey())

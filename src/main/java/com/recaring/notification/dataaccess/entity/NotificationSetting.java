@@ -34,8 +34,6 @@ public class NotificationSetting extends BaseEntity {
     @Column(name = "caregiver_member_key", nullable = false)
     private String caregiverMemberKey;
 
-    // columnDefinition의 DEFAULT는 insertDefaultIfAbsent의 슬림 INSERT(키 컬럼만 지정)를 위한 것이다.
-    // 기본값을 DB 스키마에 두어 네이티브 INSERT의 값 나열 중복을 제거한다.
     @Column(name = "safe_zone_entry_enabled", nullable = false, columnDefinition = "boolean not null default true")
     private boolean safeZoneEntryEnabled;
 
@@ -69,7 +67,6 @@ public class NotificationSetting extends BaseEntity {
     @Column(name = "low_battery_enabled", nullable = false, columnDefinition = "boolean not null default true")
     private boolean lowBatteryEnabled;
 
-    // 빈 문자열이 기본이다. 고른 값이 없으면 배터리 알림을 보내지 않는다.
     @Column(name = "battery_threshold_percents", nullable = false, length = 64,
             columnDefinition = "varchar(64) not null default ''")
     private String batteryThresholdPercents;

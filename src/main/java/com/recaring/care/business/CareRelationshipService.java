@@ -53,7 +53,6 @@ public class CareRelationshipService {
         designatedAvatarManager.designate(requesterKey, wardKey, caregiverKey, ProfileAvatarCode.from(profileAvatarCode));
     }
 
-    // 빈 값은 별명 해제로 본다. null이면 대상자 실명이 그대로 표시된다.
     private String normalize(String nickname) {
         if (nickname == null || nickname.isBlank()) {
             return null;

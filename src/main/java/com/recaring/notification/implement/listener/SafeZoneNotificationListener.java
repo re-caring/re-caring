@@ -46,7 +46,6 @@ public class SafeZoneNotificationListener {
                 SafeZoneAlertType.exited(event.zoneType()), event.latitude(), event.longitude(), event.detectedAt());
     }
 
-    // 보호자는 여러 대상자의 알림을 한 화면에서 본다. 누구에 대한 알림인지 본문 첫머리로 구분한다.
     private void send(
             String wardMemberKey,
             String safeZoneKey,

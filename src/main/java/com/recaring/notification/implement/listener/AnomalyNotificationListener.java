@@ -31,9 +31,6 @@ public class AnomalyNotificationListener {
     private final NotificationSendManager notificationSendManager;
     private final MemberReader memberReader;
 
-
-    // 형제 리스너(SafeZone/Battery/CareInvitation)와 달리 @Async를 쓰지 않는다.
-    // 탐지 저장과 알림 발송을 한 트랜잭션으로 묶어 원자적으로 처리하려는 의도다.
     @EventListener
     public void onAnomalyDetected(AnomalyDetectedEvent event) {
         AnomalyAlert detection = event.alert();

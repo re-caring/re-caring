@@ -51,7 +51,6 @@ public class Member extends BaseEntity {
     @Column(nullable = false, length = 30)
     private String profileAvatarCode;
 
-
     @Builder
     public Member(String phone, String name,
                                 LocalDate birth, Gender gender, MemberRole role, SignUpType signUpType) {

@@ -5,10 +5,6 @@ import com.recaring.support.exception.ErrorType;
 
 import java.util.Set;
 
-/**
- * 앱이 번들로 가진 기본 프로필 일러스트 식별자. 서버는 이미지가 아니라 이 코드만 저장한다.
- * value가 null이면 "기본 코드로 되돌리기" 요청이며, 저장 시 역할·성별·memberKey 기준 기본 코드로 바뀐다.
- */
 public record ProfileAvatarCode(String value) {
 
     private static final int VARIANT_COUNT = 4;
@@ -26,9 +22,6 @@ public record ProfileAvatarCode(String value) {
         }
     }
 
-    /**
-     * 빈 문자열은 기본 코드로 되돌리기다. 앱의 JSON 직렬화가 null 필드를 생략해 null로는 해제 신호를 보낼 수 없다.
-     */
     public static ProfileAvatarCode from(String raw) {
         if (raw == null || raw.isBlank()) {
             return new ProfileAvatarCode(null);

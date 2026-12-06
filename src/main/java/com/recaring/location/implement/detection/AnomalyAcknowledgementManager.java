@@ -7,10 +7,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.Map;
 
-/**
- * 진행 중인 이상탐지 사건의 보호자 확인 여부. 탐지 엔진은 마지막 알림 이후 false→true 전환만 확인으로 인정하므로
- * 새 알림마다 false로 되돌리고, 지난 사건의 알림을 확인해도 현재 사건이 확인되지 않도록 사건 식별자를 함께 둔다.
- */
 @Component
 @RequiredArgsConstructor
 public class AnomalyAcknowledgementManager {

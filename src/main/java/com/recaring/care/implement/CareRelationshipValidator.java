@@ -19,12 +19,6 @@ public class CareRelationshipValidator {
 
     private final CareRelationshipRepository careRelationshipRepository;
 
-    /**
-     * 한도는 두 축이다.
-     * - 보호자 1명이 맡을 수 있는 대상자: 최대 MAX_WARD_COUNT 명
-     * - 대상자 1명에 붙을 수 있는 보호자: 최대 MAX_CAREGIVER_COUNT 명
-     * 대상자 추가 요청은 이미 보호자가 있는 대상자에게도 보낼 수 있으므로 두 축을 모두 본다.
-     */
     public void validateCanAddWard(String caregiverMemberKey, String wardMemberKey) {
         List<CareRelationship> caregiverRelationships = careRelationshipRepository.findAllByCaregiverMemberKey(caregiverMemberKey);
         checkGuardianLimit(caregiverRelationships);

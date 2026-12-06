@@ -25,17 +25,17 @@ public class CareRelationship extends BaseEntity {
     private Long id;
 
     @Column(nullable = false)
-    private String wardMemberKey; // 보호 대상자
+    private String wardMemberKey;
 
     @Column(nullable = false)
-    private String caregiverMemberKey; // 보호자
+    private String caregiverMemberKey;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private CareRole careRole;
 
     @Column(length = MAX_WARD_NICKNAME_LENGTH)
-    private String wardNickname; // null이면 대상자 실명을 그대로 쓴다
+    private String wardNickname;
 
     @Builder
     public CareRelationship(String wardMemberKey, String caregiverMemberKey, CareRole careRole) {

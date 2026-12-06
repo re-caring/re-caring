@@ -1,6 +1,5 @@
 package com.recaring.support.repository;
 
-
 import com.querydsl.core.types.EntityPath;
 import com.querydsl.core.types.Expression;
 import com.querydsl.core.types.dsl.PathBuilder;

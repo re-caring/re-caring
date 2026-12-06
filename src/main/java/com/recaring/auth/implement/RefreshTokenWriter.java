@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RefreshTokenWriter {
 
     @Value("${jwt.refresh.expiration}")
-    private long refreshExpiration; // ms 단위
+    private long refreshExpiration;
 
     private final RefreshTokenRepository refreshTokenRepository;
 

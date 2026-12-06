@@ -31,7 +31,6 @@ public class LocationService {
     public void receiveGps(String wardMemberKey, Gps gps) {
         gpsHistoryManager.save(wardMemberKey, gps);
 
-        // 캐시 write + 배터리/안심존 판정 (GpsLatestCacheListener, BatteryDetectionListener, SafeZoneDetectionListener)
         eventPublisher.publishEvent(new GpsSavedEvent(wardMemberKey, gps));
     }
 

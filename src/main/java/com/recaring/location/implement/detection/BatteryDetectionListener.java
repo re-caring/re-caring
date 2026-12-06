@@ -46,11 +46,9 @@ public class BatteryDetectionListener {
         Map<Integer, List<String>> recipientsByThreshold = new TreeMap<>();
 
         settings.forEach((caregiverKey, setting) -> {
-            // 알림이 꺼진 보호자는 판정하지 않는다. 끌 때 상태를 지웠으므로 건드릴 것도 없다.
             if (!setting.enabled()) {
                 return;
             }
-            // 고른 잔량이 없으면 남은 억제 상태만 지워 다음 선택이 옛 값에 막히지 않게 한다.
             if (setting.hasNoThreshold()) {
                 batteryAlertStateManager.delete(wardKey, caregiverKey);
                 return;

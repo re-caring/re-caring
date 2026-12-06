@@ -15,7 +15,6 @@ public record AnomalyNotificationBody(String value) {
         return new AnomalyNotificationBody(describe(alert, wardName));
     }
 
-    // REMIND의 numbers는 직전 알림 값을 다시 보낸 것이라, 시간에 따라 변하는 지속 시간·속도는 붙이지 않는다.
     private static String describe(AnomalyAlert alert, String wardName) {
         String subject = wardName + "님이 ";
         if (alert.reasonCode() == null) {

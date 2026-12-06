@@ -4,10 +4,6 @@ import com.recaring.safezone.dataaccess.entity.SafeZone;
 
 import java.time.LocalDateTime;
 
-/**
- * 안심존은 중심 좌표 + 반경의 원형이다. 어떤 좌표가 이 존 안에 있는지는 존 자신의 성질이므로
- * 중심까지의 대권 거리(haversine)를 재는 판정을 이 객체가 직접 수행한다.
- */
 public record SafeZoneInfo(
         String safeZoneKey,
         String name,

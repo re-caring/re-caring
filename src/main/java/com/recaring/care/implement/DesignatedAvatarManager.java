@@ -18,9 +18,6 @@ public class DesignatedAvatarManager {
 
     private final DesignatedAvatarRepository designatedAvatarRepository;
 
-    /**
-     * owner가 여러 대상자 화면에서 지정한 얼굴을 대상자 memberKey로 묶는다. 대상자 목록 조회용.
-     */
     public Map<String, String> findWardAvatarCodes(String ownerMemberKey) {
         return designatedAvatarRepository.findAllByOwnerMemberKey(ownerMemberKey).stream()
                 .filter(avatar -> avatar.getWardMemberKey().equals(avatar.getTargetMemberKey()))
@@ -28,9 +25,6 @@ public class DesignatedAvatarManager {
                         DesignatedAvatar::getWardMemberKey, DesignatedAvatar::getProfileAvatarCode));
     }
 
-    /**
-     * owner가 한 대상자 범위 안에서 지정한 얼굴을 대상 memberKey로 묶는다. 보호자 목록 조회용.
-     */
     public Map<String, String> findAvatarCodesInWard(String ownerMemberKey, String wardMemberKey) {
         return designatedAvatarRepository.findAllByOwnerMemberKeyAndWardMemberKey(ownerMemberKey, wardMemberKey)
                 .stream()

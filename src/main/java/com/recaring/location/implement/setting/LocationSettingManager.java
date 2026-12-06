@@ -25,7 +25,6 @@ public class LocationSettingManager {
                 .orElse(LocationCollectionInterval.DEFAULT);
     }
 
-    // 기기는 보호자들이 고른 주기 중 가장 짧은 주기로 수집한다. 그보다 긴 주기를 고른 보호자에게는 SSE에서 솎아 보낸다.
     public LocationCollectionInterval findDeviceCollectionInterval(String wardMemberKey) {
         Map<String, LocationCollectionInterval> intervals = locationSettingRepository
                 .findAllByWardMemberKey(wardMemberKey).stream()

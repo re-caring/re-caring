@@ -60,5 +60,4 @@ public class FcmDeviceToken extends BaseEntity {
         update();
     }
 
-
 }

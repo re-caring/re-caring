@@ -37,7 +37,6 @@ public class MemberWithdrawalManager {
     private final LocalAuthAuthenticator localAuthAuthenticator;
     private final MemberWithdrawalRepository memberWithdrawalRepository;
 
-    // 기존 Writer가 존재하는 도메인
     private final RefreshTokenWriter refreshTokenWriter;
     private final MembersTermsAgreementWriter membersTermsAgreementWriter;
     private final CareRelationshipManager careRelationshipManager;
@@ -51,7 +50,6 @@ public class MemberWithdrawalManager {
     private final SafeZoneStateManager safeZoneStateManager;
     private final InquiryManager inquiryManager;
 
-    // Writer가 없는 도메인은 Repository를 직접 호출
     private final LocalAuthRepository localAuthRepository;
     private final OAuthRepository oAuthRepository;
     private final FcmDeviceTokenRepository fcmDeviceTokenRepository;

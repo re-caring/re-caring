@@ -1,6 +1,5 @@
 package com.recaring.member.dataaccess.repository;
 
-
 import com.recaring.member.dataaccess.entity.MembersTermsAgreement;
 import com.recaring.member.dataaccess.repository.custom.MembersTermsAgreementRepositoryCustom;
 import org.springframework.data.jpa.repository.JpaRepository;
