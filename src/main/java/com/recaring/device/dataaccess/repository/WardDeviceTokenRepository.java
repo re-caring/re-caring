@@ -8,6 +8,6 @@ import java.util.Optional;
 
 public interface WardDeviceTokenRepository extends JpaRepository<WardDeviceToken, Long>,
         WardDeviceTokenRepositoryCustom {
-    Optional<WardDeviceToken> findByToken(String token);
+    Optional<WardDeviceToken> findByTokenHash(String tokenHash);
     Optional<WardDeviceToken> findByWardKey(String wardKey);
 }

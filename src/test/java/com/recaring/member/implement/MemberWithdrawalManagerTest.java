@@ -9,7 +9,7 @@ import com.recaring.auth.implement.local.LocalAuthAuthenticator;
 import com.recaring.auth.vo.Password;
 import com.recaring.care.implement.CareInvitationWriter;
 import com.recaring.care.implement.CareRelationshipManager;
-import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.implement.WardDeviceTokenManager;
 import com.recaring.inquiry.implement.InquiryManager;
 import com.recaring.location.dataaccess.repository.LocationSettingRepository;
 import com.recaring.location.implement.detection.AnomalyDetectionManager;
@@ -76,7 +76,7 @@ class MemberWithdrawalManagerTest {
     @Mock private FcmDeviceTokenRepository fcmDeviceTokenRepository;
     @Mock private NotificationSettingRepository notificationSettingRepository;
     @Mock private LocationSettingRepository locationSettingRepository;
-    @Mock private WardDeviceTokenRepository wardDeviceTokenRepository;
+    @Mock private WardDeviceTokenManager wardDeviceTokenManager;
 
     @Captor
     private ArgumentCaptor<MemberWithdrawal> withdrawalCaptor;
@@ -103,7 +103,7 @@ class MemberWithdrawalManagerTest {
         then(anomalyDetectionManager).should().deleteByWardMemberKey(MEMBER_KEY);
         then(locationSettingRepository).should().deleteByMemberKey(MEMBER_KEY);
         then(safeZoneWriter).should().deleteByWardMemberKey(MEMBER_KEY);
-        then(wardDeviceTokenRepository).should().deleteByWardKey(MEMBER_KEY);
+        then(wardDeviceTokenManager).should().deleteByWardKey(MEMBER_KEY);
         then(inquiryManager).should().deleteByMemberKey(MEMBER_KEY);
         then(memberWriter).should().deleteByMemberKey(MEMBER_KEY);
 

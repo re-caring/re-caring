@@ -28,8 +28,8 @@ import static org.mockito.Mockito.never;
 @DisplayName("WardDeviceTokenReader 단위 테스트")
 class WardDeviceTokenReaderTest {
 
-    private static final String TOKEN = "test-token";
-    private static final String CACHE_KEY = "deviceToken:" + TOKEN;
+    private static final String TOKEN = DeviceFixture.RAW_TOKEN;
+    private static final String CACHE_KEY = "deviceToken:" + DeviceFixture.RAW_TOKEN_SHA256_HEX;
 
     @InjectMocks
     private WardDeviceTokenReader wardDeviceTokenReader;
@@ -44,7 +44,7 @@ class WardDeviceTokenReaderTest {
     private ValueOperations<String, String> valueOperations;
 
     @Test
-    @DisplayName("캐시에 wardKey가 있으면 DB를 조회하지 않는다")
+    @DisplayName("원문 토큰의 SHA-256 해시로 만든 캐시 키에 wardKey가 있으면 DB를 조회하지 않는다")
     void getByToken_returns_cached_wardKey_without_db_query() {
         // given
         given(stringRedisTemplate.opsForValue()).willReturn(valueOperations);
@@ -55,17 +55,17 @@ class WardDeviceTokenReaderTest {
 
         // then
         assertThat(result).isEqualTo(DeviceFixture.WARD_KEY);
-        then(wardDeviceTokenRepository).should(never()).findByToken(any());
+        then(wardDeviceTokenRepository).should(never()).findByTokenHash(any());
     }
 
     @Test
-    @DisplayName("캐시가 비어 있으면 DB에서 찾은 wardKey를 30일 TTL로 캐시에 채운다")
+    @DisplayName("캐시가 비어 있으면 원문이 아닌 해시로 DB에서 찾은 wardKey를 30일 TTL로 캐시에 채운다")
     void getByToken_queries_db_on_cache_miss_and_stores_in_redis() {
         // given
         WardDeviceToken entity = DeviceFixture.createDeviceToken(DeviceFixture.WARD_KEY);
         given(stringRedisTemplate.opsForValue()).willReturn(valueOperations);
         given(valueOperations.get(CACHE_KEY)).willReturn(null);
-        given(wardDeviceTokenRepository.findByToken(TOKEN)).willReturn(Optional.of(entity));
+        given(wardDeviceTokenRepository.findByTokenHash(DeviceFixture.RAW_TOKEN_SHA256_HEX)).willReturn(Optional.of(entity));
 
         // when
         String result = wardDeviceTokenReader.getByToken(TOKEN);
@@ -81,7 +81,7 @@ class WardDeviceTokenReaderTest {
         // given
         given(stringRedisTemplate.opsForValue()).willReturn(valueOperations);
         given(valueOperations.get(CACHE_KEY)).willReturn(null);
-        given(wardDeviceTokenRepository.findByToken(TOKEN)).willReturn(Optional.empty());
+        given(wardDeviceTokenRepository.findByTokenHash(DeviceFixture.RAW_TOKEN_SHA256_HEX)).willReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> wardDeviceTokenReader.getByToken(TOKEN))
@@ -93,7 +93,7 @@ class WardDeviceTokenReaderTest {
     @DisplayName("무효화는 조회와 동일한 캐시 키를 지운다")
     void evict_deletes_the_same_cache_key_used_by_lookup() {
         // when
-        wardDeviceTokenReader.evict(TOKEN);
+        wardDeviceTokenReader.evict(DeviceFixture.createDeviceTokenHash());
 
         // then
         then(stringRedisTemplate).should().delete(CACHE_KEY);

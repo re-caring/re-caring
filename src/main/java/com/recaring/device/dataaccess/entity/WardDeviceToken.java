@@ -9,7 +9,6 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Getter
 @Entity
@@ -17,8 +16,6 @@ import java.util.UUID;
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WardDeviceToken {
-
-    // TODO: CREATE INDEX idx_ward_device_tokens_token ON ward_device_tokens (token);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,8 +25,8 @@ public class WardDeviceToken {
     @Column(nullable = false, unique = true)
     private String wardKey;
 
-    @Column(nullable = false, unique = true)
-    private String token;
+    @Column(name = "token", nullable = false, unique = true)
+    private String tokenHash;
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
@@ -39,12 +36,12 @@ public class WardDeviceToken {
     private LocalDateTime expiresAt;
 
     @Builder
-    public WardDeviceToken(String wardKey) {
+    public WardDeviceToken(String wardKey, String tokenHash) {
         this.wardKey = wardKey;
-        this.token = UUID.randomUUID().toString();
+        this.tokenHash = tokenHash;
     }
 
-    public void reissue() {
-        this.token = UUID.randomUUID().toString();
+    public void reissue(String tokenHash) {
+        this.tokenHash = tokenHash;
     }
 }

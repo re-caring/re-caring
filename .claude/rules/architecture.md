@@ -103,7 +103,8 @@ Authorization: Device {deviceToken}
 ```
 - `POST /api/v1/location/gps`, `GET /api/v1/location/settings/collection-interval/me` 두 경로에서만 작동
 - JwtAuthenticationFilter는 이 두 경로와 `/api/v1/admin/**`를 건너뜀 (shouldNotFilter)
-- 검증 결과는 Redis `deviceToken:{token}`(TTL 30일)에 캐시한다
+- 토큰은 SHA-256 해시(`DeviceTokenHash`)로만 저장한다. 원문은 발급 응답에서 한 번만 내려간다
+- 검증 결과는 Redis `deviceToken:{tokenHash}`(TTL 30일)에 캐시하고, 재발급·탈퇴 시 커밋 후 지운다(`DeviceTokenRevokedEvent`)
 
 - 발급: `POST /api/v1/device/token` (JWT 인증, WARD 전용, 최초 1회)
 - 재발급: 동일 엔드포인트 재호출 → 기존 토큰 교체(구 토큰 캐시 삭제)

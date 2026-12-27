@@ -5,7 +5,6 @@ import com.recaring.care.fixture.CareFixture;
 import com.recaring.device.fixture.DeviceFixture;
 import com.recaring.auth.dataaccess.repository.LocalAuthRepository;
 import com.recaring.care.dataaccess.repository.CareRelationshipRepository;
-import com.recaring.device.dataaccess.entity.WardDeviceToken;
 import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
 import com.recaring.location.dataaccess.repository.AnomalyDetectionRepository;
 import com.recaring.location.dataaccess.repository.GpsHistoryRepository;
@@ -65,9 +64,8 @@ class LocationControllerTest extends AbstractIntegrationTest {
         guardianJwtToken = extractAccessToken(guardian.getPhone(), AuthFixture.RAW_PASSWORD);
         wardJwtToken = extractAccessToken(ward.getPhone(), AuthFixture.RAW_PASSWORD);
 
-        WardDeviceToken deviceToken = DeviceFixture.createDeviceToken(ward.getMemberKey());
-        wardDeviceTokenRepository.save(deviceToken);
-        wardDeviceToken = deviceToken.getToken();
+        wardDeviceToken = DeviceFixture.newRawToken();
+        wardDeviceTokenRepository.save(DeviceFixture.createDeviceToken(ward.getMemberKey(), wardDeviceToken));
 
         careRelationshipRepository.save(
                 CareFixture.createGuardianRelationship(ward.getMemberKey(), guardian.getMemberKey()));

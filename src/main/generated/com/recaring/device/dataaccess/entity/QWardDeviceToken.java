@@ -28,7 +28,7 @@ public class QWardDeviceToken extends EntityPathBase<WardDeviceToken> {
 
     public final NumberPath<Long> id = createNumber("id", Long.class);
 
-    public final StringPath token = createString("token");
+    public final StringPath tokenHash = createString("tokenHash");
 
     public final StringPath wardKey = createString("wardKey");
 

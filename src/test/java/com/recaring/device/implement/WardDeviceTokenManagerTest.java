@@ -2,7 +2,9 @@ package com.recaring.device.implement;
 
 import com.recaring.device.dataaccess.entity.WardDeviceToken;
 import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.event.DeviceTokenRevokedEvent;
 import com.recaring.device.fixture.DeviceFixture;
+import com.recaring.device.vo.DeviceTokenHash;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,6 +13,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 
@@ -31,14 +34,17 @@ class WardDeviceTokenManagerTest {
     private WardDeviceTokenRepository wardDeviceTokenRepository;
 
     @Mock
-    private WardDeviceTokenReader wardDeviceTokenReader;
+    private ApplicationEventPublisher eventPublisher;
 
     @Captor
     private ArgumentCaptor<WardDeviceToken> tokenCaptor;
 
+    @Captor
+    private ArgumentCaptor<DeviceTokenRevokedEvent> revokedCaptor;
+
     @Test
-    @DisplayName("발급 이력이 없는 보호대상자는 새 행이 저장되고 그 토큰이 반환된다")
-    void issueToken_saves_new_row_when_no_previous_token() {
+    @DisplayName("발급 이력이 없는 보호대상자는 반환한 원문 토큰의 해시만 새 행에 저장된다")
+    void issueToken_saves_only_hash_of_returned_token_when_no_previous_token() {
         // given
         given(wardDeviceTokenRepository.findByWardKey(DeviceFixture.WARD_KEY)).willReturn(Optional.empty());
 
@@ -47,26 +53,28 @@ class WardDeviceTokenManagerTest {
 
         // then
         then(wardDeviceTokenRepository).should().save(tokenCaptor.capture());
-        assertThat(tokenCaptor.getValue().getWardKey()).isEqualTo(DeviceFixture.WARD_KEY);
-        assertThat(issued).isEqualTo(tokenCaptor.getValue().getToken());
-        then(wardDeviceTokenReader).should(never()).evict(any());
+        WardDeviceToken saved = tokenCaptor.getValue();
+        assertThat(saved.getWardKey()).isEqualTo(DeviceFixture.WARD_KEY);
+        assertThat(saved.getTokenHash()).isEqualTo(DeviceTokenHash.of(issued).value());
+        assertThat(saved.getTokenHash()).isNotEqualTo(issued);
+        then(eventPublisher).should(never()).publishEvent(any());
     }
 
     @Test
-    @DisplayName("재발급 시 캐시는 새 토큰이 아니라 직전 토큰 기준으로 무효화된다")
-    void issueToken_evicts_cache_by_previous_token_on_reissue() {
+    @DisplayName("재발급하면 새 토큰이 아니라 직전 토큰의 해시로 폐기 이벤트를 발행한다")
+    void issueToken_publishes_revocation_for_previous_token_hash_on_reissue() {
         // given
         WardDeviceToken existing = DeviceFixture.createDeviceToken(DeviceFixture.WARD_KEY);
-        String previousToken = existing.getToken();
         given(wardDeviceTokenRepository.findByWardKey(DeviceFixture.WARD_KEY)).willReturn(Optional.of(existing));
 
         // when
         String issued = wardDeviceTokenManager.issueToken(DeviceFixture.WARD_KEY);
 
         // then
-        assertThat(issued).isNotEqualTo(previousToken);
-        then(wardDeviceTokenReader).should().evict(previousToken);
-        then(wardDeviceTokenReader).should(never()).evict(issued);
+        then(eventPublisher).should().publishEvent(revokedCaptor.capture());
+        assertThat(revokedCaptor.getValue().wardKey()).isEqualTo(DeviceFixture.WARD_KEY);
+        assertThat(revokedCaptor.getValue().tokenHash()).isEqualTo(DeviceFixture.createDeviceTokenHash());
+        assertThat(existing.getTokenHash()).isEqualTo(DeviceTokenHash.of(issued).value());
     }
 
     @Test

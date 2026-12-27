@@ -3,6 +3,7 @@ package com.recaring.device.controller;
 import com.recaring.auth.fixture.AuthFixture;
 import com.recaring.auth.dataaccess.repository.LocalAuthRepository;
 import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.vo.DeviceTokenHash;
 import com.recaring.location.dataaccess.repository.GpsHistoryRepository;
 import com.recaring.location.fixture.LocationFixture;
 import com.recaring.member.dataaccess.entity.Member;
@@ -56,20 +57,13 @@ class DeviceTokenControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/device/token - WARD가 요청하면 발급된 토큰이 그대로 저장된다")
-    void issueToken_returns_the_persisted_token_for_ward() {
-        byte[] body = client.post()
-                .uri("/api/v1/device/token")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.data.deviceToken").isNotEmpty()
-                .returnResult()
-                .getResponseBody();
+    @DisplayName("POST /api/v1/device/token - WARD가 요청하면 응답한 원문 토큰은 저장되지 않고 그 SHA-256 해시만 저장된다")
+    void issueToken_persists_only_hash_of_returned_token_for_ward() {
+        String issued = issueDeviceToken();
 
-        String persisted = currentDeviceToken();
-        assertThat(new String(body)).contains(persisted);
+        String persisted = currentTokenHash();
+        assertThat(persisted).isEqualTo(DeviceTokenHash.of(issued).value());
+        assertThat(persisted).isNotEqualTo(issued);
     }
 
     @Test
@@ -94,44 +88,25 @@ class DeviceTokenControllerTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("POST /api/v1/device/token - 재발급하면 기존 행의 토큰이 교체되고 새 행은 생기지 않는다")
     void issueToken_replaces_token_without_inserting_new_row() {
-        client.post()
-                .uri("/api/v1/device/token")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
-                .exchange()
-                .expectStatus().isOk();
-        String firstToken = currentDeviceToken();
+        issueDeviceToken();
+        String firstTokenHash = currentTokenHash();
 
-        client.post()
-                .uri("/api/v1/device/token")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
-                .exchange()
-                .expectStatus().isOk();
-        String reissuedToken = currentDeviceToken();
+        issueDeviceToken();
 
-        assertThat(reissuedToken).isNotEqualTo(firstToken);
+        assertThat(currentTokenHash()).isNotEqualTo(firstTokenHash);
         assertThat(wardDeviceTokenRepository.count()).isEqualTo(1);
     }
 
     @Test
     @DisplayName("재발급하면 캐시에 올라와 있던 직전 토큰도 즉시 거부된다")
     void reissue_invalidates_the_cached_previous_token() {
-        client.post()
-                .uri("/api/v1/device/token")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
-                .exchange()
-                .expectStatus().isOk();
-        String previousToken = currentDeviceToken();
-
+        String previousToken = issueDeviceToken();
         sendGps(previousToken).expectStatus().isOk();
 
-        client.post()
-                .uri("/api/v1/device/token")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
-                .exchange()
-                .expectStatus().isOk();
+        String currentToken = issueDeviceToken();
 
         sendGps(previousToken).expectStatus().isUnauthorized();
-        sendGps(currentDeviceToken()).expectStatus().isOk();
+        sendGps(currentToken).expectStatus().isOk();
     }
 
     private RestTestClient.ResponseSpec sendGps(String deviceToken) {
@@ -143,10 +118,25 @@ class DeviceTokenControllerTest extends AbstractIntegrationTest {
                 .exchange();
     }
 
-    private String currentDeviceToken() {
+    private String issueDeviceToken() {
+        byte[] body = client.post()
+                .uri("/api/v1/device/token")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wardToken)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .returnResult()
+                .getResponseBody();
+        String json = new String(body);
+        int start = json.indexOf("\"deviceToken\":\"") + 15;
+        int end = json.indexOf("\"", start);
+        return json.substring(start, end);
+    }
+
+    private String currentTokenHash() {
         return wardDeviceTokenRepository.findByWardKey(ward.getMemberKey())
                 .orElseThrow()
-                .getToken();
+                .getTokenHash();
     }
 
     private String extractAccessToken(String phone, String password) {
