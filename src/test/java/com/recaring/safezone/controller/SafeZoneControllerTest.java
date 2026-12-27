@@ -2,9 +2,15 @@ package com.recaring.safezone.controller;
 
 import com.recaring.care.dataaccess.repository.CareRelationshipRepository;
 import com.recaring.care.fixture.CareFixture;
+import com.recaring.location.fixture.LocationFixture;
 import com.recaring.member.dataaccess.entity.Member;
 import com.recaring.member.dataaccess.repository.MemberRepository;
 import com.recaring.safezone.dataaccess.entity.SafeZone;
+import com.recaring.safezone.dataaccess.repository.SafeZoneStateRepository;
+import com.recaring.safezone.event.SafeZoneExitedEvent;
+import com.recaring.safezone.implement.SafeZoneDetectionListener;
+import com.recaring.safezone.implement.SafeZoneReader;
+import com.recaring.safezone.implement.SafeZoneStateManager;
 import com.recaring.safezone.vo.SafeZoneType;
 import com.recaring.safezone.dataaccess.repository.SafeZoneRepository;
 import com.recaring.safezone.fixture.SafeZoneFixture;
@@ -19,6 +25,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,10 +69,20 @@ class SafeZoneControllerTest extends AbstractIntegrationTest {
             """.formatted(SafeZoneFixture.UPDATED_NAME, SafeZoneFixture.UPDATED_ADDRESS,
             SafeZoneFixture.UPDATED_LATITUDE, SafeZoneFixture.UPDATED_LONGITUDE, SafeZoneFixture.UPDATED_RADIUS_METERS);
 
+    private static final String MOVE_TO_NEW_PLACE_BODY = """
+            {"name": "%s", "address": "%s", "latitude": %s, "longitude": %s, "radiusMeters": %s, "type": "SAFE"}
+            """.formatted(SafeZoneFixture.NAME, SafeZoneFixture.ADDRESS, NEW_LATITUDE, NEW_LONGITUDE, NEW_RADIUS_METERS);
+
     @Autowired private MemberRepository memberRepository;
     @Autowired private CareRelationshipRepository careRelationshipRepository;
     @Autowired private SafeZoneRepository safeZoneRepository;
+    @Autowired private SafeZoneStateRepository safeZoneStateRepository;
+    @Autowired private SafeZoneReader safeZoneReader;
+    @Autowired private SafeZoneStateManager safeZoneStateManager;
     @Autowired private JdbcTemplate jdbcTemplate;
+
+    private final List<Object> publishedEvents = new ArrayList<>();
+    private SafeZoneDetectionListener detectionListener;
 
     private Member ward;
     private Member victimWard;
@@ -92,10 +109,13 @@ class SafeZoneControllerTest extends AbstractIntegrationTest {
         strangerAuth = bearerToken(stranger.getMemberKey(), stranger.getRole());
 
         savedZone = safeZoneRepository.save(SafeZoneFixture.createSafeZone(ward.getMemberKey()));
+
+        detectionListener = new SafeZoneDetectionListener(safeZoneReader, safeZoneStateManager, publishedEvents::add);
     }
 
     @AfterEach
     void tearDown() {
+        safeZoneStateRepository.deleteAllInBatch();
         safeZoneRepository.deleteAllInBatch();
         careRelationshipRepository.deleteAllInBatch();
         memberRepository.deleteAllInBatch();
@@ -395,6 +415,97 @@ class SafeZoneControllerTest extends AbstractIntegrationTest {
                 .jsonPath("$.error.errorCode").isEqualTo("E5011");
 
         assertThat(safeZoneRepository.findBySafeZoneKeyAndWardMemberKey(savedZone.getSafeZoneKey(), ward.getMemberKey())).isPresent();
+    }
+
+    // ── 수정·삭제 직후 GPS 진입·이탈 판정 ─────────────────────────────────────
+
+    @Test
+    @DisplayName("대상자가 안에 있던 안심존을 다른 곳으로 옮긴 직후 GPS는 이탈 알림 없이 밖 상태로 기준선을 다시 세운다")
+    void gps_right_after_moving_zone_away_rebaselines_outside_without_exit() {
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+        patchSavedZone(MOVE_TO_NEW_PLACE_BODY);
+
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+
+        assertThat(publishedEvents).isEmpty();
+        assertThat(storedInsideKeys()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("대상자가 밖에 있던 안심존을 대상자 위치로 옮긴 직후 GPS는 진입 알림 없이 안 상태로 기준선을 다시 세운다")
+    void gps_right_after_moving_zone_onto_ward_rebaselines_inside_without_entry() {
+        observeAt(NEW_LATITUDE, NEW_LONGITUDE);
+        patchSavedZone(MOVE_TO_NEW_PLACE_BODY);
+
+        observeAt(NEW_LATITUDE, NEW_LONGITUDE);
+
+        assertThat(publishedEvents).isEmpty();
+        assertThat(storedInsideKeys()).isEqualTo(savedZone.getSafeZoneKey());
+    }
+
+    @Test
+    @DisplayName("수정된 안심존의 기준선을 세운 뒤 대상자가 그 존을 벗어나면 이탈 알림이 나간다")
+    void leaving_edited_zone_after_rebaseline_publishes_exit() {
+        observeAt(NEW_LATITUDE, NEW_LONGITUDE);
+        patchSavedZone(MOVE_TO_NEW_PLACE_BODY);
+        observeAt(NEW_LATITUDE, NEW_LONGITUDE);
+
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+
+        assertThat(publishedEvents).singleElement()
+                .isInstanceOfSatisfying(SafeZoneExitedEvent.class,
+                        exited -> assertThat(exited.safeZoneKey()).isEqualTo(savedZone.getSafeZoneKey()));
+        assertThat(storedInsideKeys()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("수정하지 않은 안심존에서 대상자가 벗어나면 이탈 알림이 나간다")
+    void leaving_unedited_zone_publishes_exit() {
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+
+        observeAt(NEW_LATITUDE, NEW_LONGITUDE);
+
+        assertThat(publishedEvents).singleElement()
+                .isInstanceOfSatisfying(SafeZoneExitedEvent.class,
+                        exited -> assertThat(exited.safeZoneKey()).isEqualTo(savedZone.getSafeZoneKey()));
+        assertThat(storedInsideKeys()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("대상자가 안에 있던 안심존을 삭제한 직후 GPS는 이탈 알림을 보내지 않는다")
+    void gps_right_after_deleting_zone_publishes_no_exit() {
+        SafeZone dangerZone = safeZoneRepository.save(SafeZoneFixture.createDangerZone(ward.getMemberKey()));
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+        client.delete()
+                .uri(zoneUri(savedZone.getSafeZoneKey()))
+                .header(HttpHeaders.AUTHORIZATION, guardianAuth)
+                .exchange()
+                .expectStatus().isOk();
+
+        observeAt(SafeZoneFixture.LATITUDE, SafeZoneFixture.LONGITUDE);
+
+        assertThat(publishedEvents).isEmpty();
+        assertThat(storedInsideKeys()).isEqualTo(dangerZone.getSafeZoneKey());
+    }
+
+    private void observeAt(double latitude, double longitude) {
+        detectionListener.onGpsSaved(LocationFixture.createGpsSavedEventAt(ward.getMemberKey(), latitude, longitude));
+    }
+
+    private void patchSavedZone(String body) {
+        client.patch()
+                .uri(zoneUri(savedZone.getSafeZoneKey()))
+                .header(HttpHeaders.AUTHORIZATION, guardianAuth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    private String storedInsideKeys() {
+        return safeZoneStateRepository.findByWardMemberKey(ward.getMemberKey())
+                .orElseThrow(() -> new AssertionError("안심존 상태가 저장되지 않았다"))
+                .getSafeZoneKeys();
     }
 
     private String zonesUri() {

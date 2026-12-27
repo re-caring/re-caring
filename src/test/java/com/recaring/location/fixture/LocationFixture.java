@@ -5,6 +5,7 @@ import com.recaring.location.dataaccess.entity.AnomalyDetection;
 import com.recaring.location.dataaccess.entity.GpsHistory;
 import com.recaring.location.event.AnomalyDetectedEvent;
 import com.recaring.location.event.BatteryThresholdAlertEvent;
+import com.recaring.location.event.GpsSavedEvent;
 import com.recaring.location.vo.BatteryAlertState;
 import com.recaring.location.event.LocationSignalLostEvent;
 import com.recaring.location.vo.AnomalyAlert;
@@ -104,6 +105,10 @@ public class LocationFixture {
 
     public static Gps createGpsWithAccuracy(Double accuracy) {
         return new Gps(LATITUDE, LONGITUDE, RECORDED_AT, accuracy, BATTERY, SPEED, MEASURED_AT);
+    }
+
+    public static GpsSavedEvent createGpsSavedEventAt(String wardKey, double latitude, double longitude) {
+        return new GpsSavedEvent(wardKey, new Gps(latitude, longitude, RECORDED_AT, ACCURACY, BATTERY, SPEED, MEASURED_AT));
     }
 
     public static Gps createTrackPoint(double latitude, Double accuracy, LocalDateTime measuredAt) {
