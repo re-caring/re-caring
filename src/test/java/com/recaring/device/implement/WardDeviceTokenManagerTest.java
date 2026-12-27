@@ -90,4 +90,34 @@ class WardDeviceTokenManagerTest {
         // then
         then(wardDeviceTokenRepository).should(never()).save(any());
     }
+
+    @Test
+    @DisplayName("탈퇴로 토큰을 지우면 보유하던 토큰의 해시로 폐기 이벤트를 발행한다")
+    void deleteByWardKey_publishes_revocation_for_held_token_hash() {
+        // given
+        WardDeviceToken existing = DeviceFixture.createDeviceToken(DeviceFixture.WARD_KEY);
+        given(wardDeviceTokenRepository.findByWardKey(DeviceFixture.WARD_KEY)).willReturn(Optional.of(existing));
+
+        // when
+        wardDeviceTokenManager.deleteByWardKey(DeviceFixture.WARD_KEY);
+
+        // then
+        then(wardDeviceTokenRepository).should().deleteByWardKey(DeviceFixture.WARD_KEY);
+        then(eventPublisher).should().publishEvent(revokedCaptor.capture());
+        assertThat(revokedCaptor.getValue().wardKey()).isEqualTo(DeviceFixture.WARD_KEY);
+        assertThat(revokedCaptor.getValue().tokenHash()).isEqualTo(DeviceFixture.createDeviceTokenHash());
+    }
+
+    @Test
+    @DisplayName("발급받은 토큰이 없는 회원이 탈퇴하면 폐기 이벤트를 발행하지 않는다")
+    void deleteByWardKey_publishes_nothing_when_no_token() {
+        // given
+        given(wardDeviceTokenRepository.findByWardKey(DeviceFixture.WARD_KEY)).willReturn(Optional.empty());
+
+        // when
+        wardDeviceTokenManager.deleteByWardKey(DeviceFixture.WARD_KEY);
+
+        // then
+        then(eventPublisher).should(never()).publishEvent(any());
+    }
 }
