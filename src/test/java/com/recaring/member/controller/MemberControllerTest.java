@@ -5,8 +5,13 @@ import com.recaring.auth.dataaccess.repository.LocalAuthRepository;
 import com.recaring.care.dataaccess.repository.CareRelationshipRepository;
 import com.recaring.care.dataaccess.repository.DesignatedAvatarRepository;
 import com.recaring.care.fixture.CareFixture;
+import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.fixture.DeviceFixture;
+import com.recaring.device.vo.DeviceTokenHash;
 import com.recaring.inquiry.dataaccess.repository.InquiryRepository;
 import com.recaring.inquiry.fixture.InquiryFixture;
+import com.recaring.location.dataaccess.repository.GpsHistoryRepository;
+import com.recaring.location.fixture.LocationFixture;
 import com.recaring.member.dataaccess.entity.Member;
 import com.recaring.member.vo.MemberRole;
 import com.recaring.member.dataaccess.repository.MemberRepository;
@@ -28,6 +33,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.time.LocalDate;
 import java.util.Date;
@@ -44,6 +50,7 @@ class MemberControllerTest extends AbstractIntegrationTest {
     private static final String NAME_20_CHARS = "가나다라마바사아자차카타파하가나다라마바";
     private static final String NAME_21_CHARS = NAME_20_CHARS + "사";
     private static final String TOKEN_KEY_PREFIX = "phone:token:";
+    private static final String DEVICE_TOKEN_KEY_PREFIX = "deviceToken:";
 
     @Autowired
     private MemberRepository memberRepository;
@@ -59,6 +66,10 @@ class MemberControllerTest extends AbstractIntegrationTest {
     private DesignatedAvatarRepository designatedAvatarRepository;
     @Autowired
     private InquiryRepository inquiryRepository;
+    @Autowired
+    private WardDeviceTokenRepository wardDeviceTokenRepository;
+    @Autowired
+    private GpsHistoryRepository gpsHistoryRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -85,6 +96,8 @@ class MemberControllerTest extends AbstractIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        gpsHistoryRepository.deleteAllInBatch();
+        wardDeviceTokenRepository.deleteAllInBatch();
         inquiryRepository.deleteAllInBatch();
         designatedAvatarRepository.deleteAllInBatch();
         careRelationshipRepository.deleteAllInBatch();
@@ -99,6 +112,15 @@ class MemberControllerTest extends AbstractIntegrationTest {
         return "Bearer " + jwtGenerator.generateJwt(
                 new TokenPayload(member.getMemberKey(), member.getRole(), new Date())
         ).accessToken();
+    }
+
+    private RestTestClient.ResponseSpec sendGps(String deviceToken) {
+        return client.post()
+                .uri("/api/v1/location/gps")
+                .header(HttpHeaders.AUTHORIZATION, "Device " + deviceToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(LocationFixture.gpsRequestBody())
+                .exchange();
     }
 
     private String prepareVerificationToken(String phone) {
@@ -579,6 +601,28 @@ class MemberControllerTest extends AbstractIntegrationTest {
 
         assertThat(inquiryRepository.findByMemberKeyOrderByIdDesc(guardian.getMemberKey())).isEmpty();
         assertThat(inquiryRepository.findByMemberKeyOrderByIdDesc(ward.getMemberKey())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("DELETE /me - 보호 대상자가 탈퇴하면 캐시에 올라와 있던 Device Token도 즉시 거부된다")
+    void withdraw_as_ward_invalidates_the_cached_device_token() {
+        String rawDeviceToken = DeviceFixture.newRawToken();
+        wardDeviceTokenRepository.save(DeviceFixture.createDeviceToken(ward.getMemberKey(), rawDeviceToken));
+        sendGps(rawDeviceToken).expectStatus().isOk();
+
+        client.method(HttpMethod.DELETE)
+                .uri("/api/v1/members/me")
+                .header(HttpHeaders.AUTHORIZATION, bearerToken(ward))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"password": "%s"}
+                        """.formatted(PASSWORD))
+                .exchange()
+                .expectStatus().isOk();
+
+        assertThat(wardDeviceTokenRepository.findByWardKey(ward.getMemberKey())).isEmpty();
+        assertThat(redisTemplate.hasKey(DEVICE_TOKEN_KEY_PREFIX + DeviceTokenHash.of(rawDeviceToken).value())).isFalse();
+        sendGps(rawDeviceToken).expectStatus().isUnauthorized();
     }
 
     @Test

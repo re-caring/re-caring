@@ -1,6 +1,6 @@
 # 프로젝트 스냅샷
 
-> 마지막 업데이트: 2026-11-30 (관계 해제·탈퇴 후 남는 알림함과 좌표 명시, gps_histories 월 파티션 2026_12~2027_05 추가 #320, 챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
+> 마지막 업데이트: 2026-12-19 (Device Token SHA-256 해시 저장·탈퇴 시 캐시 삭제 #323, 관계 해제·탈퇴 후 남는 알림함과 좌표 명시, gps_histories 월 파티션 2026_12~2027_05 추가 #320, 챗봇 Cloud Map 이름 admin-assistant #318, 관리자 챗봇 nginx 경로·전용 EC2 #316, 배포 후 챗봇 레포 신호 #314). 기능 추가·수정 시 해당 섹션을 갱신한다.
 
 > 도메인 enum은 `vo/`에 둔다(`MemberRole`·`Gender`, `CareRole`·`CarePartyRole`, `SafeZoneType`·`SafeZoneAlertType`, `OAuthProvider`, `DetectionType`·`AnomalyAlertKind`·`AnomalyReasonCode`, `LocationCollectionInterval`, `FeedbackCategory`). 나머지 enum(`SignUpType`, `CareInvitationStatus`, `InquiryStatus/Category`, `SiteInquiryStatus/Category`, `FcmDevicePlatform`, `FeedbackAccuracy/Reason`)은 아직 `dataaccess/entity`에 남아 있다 (#284)
 
@@ -10,7 +10,7 @@
 |--------|-------------|---------------|
 | `auth` | LocalAuthService, OAuthService, TokenRefreshService, CookieService | LocalAuthAuthenticator(미가입 번호도 더미 해시 비교), LocalAuthManager(가입·비밀번호 변경), LocalAuthReader(`EncodedPassword` 반환), TokenIssuer(`MemberInfo`로 발급), RefreshTokenReader/Writer, OAuthAuthenticator(Kakao/Naver), OAuthReader(`memberKey` 반환)/OAuthManager/OAuthLinkValidator. 로그아웃의 FCM 토큰 삭제는 `FcmDeviceTokenManager` 직접 호출 |
 | `care` | CareInvitationService, CareRelationshipService | CareInvitationManager, CareInvitationReader/Writer(`CareInvitationInfo` VO 반환), CareInvitationResendLimiter, CareRelationshipManager(leaveCare/leaveAllCare)/Reader/Writer(register·별명), CareRelationshipValidator, DesignatedAvatarManager |
-| `device` | DeviceTokenService | WardDeviceTokenManager(발급·재발급, 구 토큰 캐시 evict), WardDeviceTokenReader(`deviceToken:` Redis 캐시 → 없으면 DB) |
+| `device` | DeviceTokenService | WardDeviceTokenManager(발급·재발급·탈퇴 삭제 — 원문은 발급 응답에만, 저장은 `DeviceTokenHash`(SHA-256 hex). 재발급·삭제 시 `DeviceTokenRevokedEvent` 발행), DeviceTokenCacheEvictListener(AFTER_COMMIT에 캐시 삭제), WardDeviceTokenReader(요청 토큰을 해시해 `deviceToken:{hash}` Redis 캐시 → 없으면 DB) |
 | `location` | LocationService, LocationSettingService | GpsHistoryManager, GpsLatestCacheManager/Listener, LocationSignalMonitor/AlertManager(signal), SseEmitterManager, LocationValidator, CareRelationshipCacheReader, BatteryThresholdEvaluator/BatteryDetectionListener/BatteryAlertStateManager/AnomalyAcknowledgementManager/DetectionPublisher/DetectionListener/AnomalyDetectionConsumer/AnomalyDetectionParser/AnomalyDetectionManager/AnomalyPendingReclaimer/AnomalyStreamErrorHandler/AnomalyStreamMetrics/AnomalyStreamProperties(detection), LocationSettingManager. 배터리는 고른 잔량 중 도달한 최저값을 알리고, 그 값보다 5%p 이상 회복해야 다시 알린다(충전 중 중간 임계값은 알림 없이 기준만 이동) |
 | `member` | MemberService | MemberReader(`MemberInfo` VO 반환)/Writer, MembersTermsAgreementReader(`TermsAgreementInfo` 반환)/Writer, MemberWithdrawalManager |
 | `notification` | NotificationService, NotificationSettingService, FcmDeviceTokenService | NotificationReader/Writer, NotificationSendManager, NotificationFeedbackManager/Validator(feedback), NotificationAcknowledgementManager(acknowledgement), NotificationSettingReader/Manager(setting — 케어 관계 검증은 care의 `CareRelationshipValidator`), FcmDeviceTokenReader/Manager(`FcmDeviceTokenInfo` VO 반환), FcmClient(Firebase/NoOp)(fcm), CareInvitationNotificationListener, BatteryThresholdNotificationListener, SafeZoneNotificationListener, AnomalyNotificationListener, LocationSignalNotificationListener, InquiryNotificationListener(listener). FCM은 500토큰 단위 발송, UNAVAILABLE·INTERNAL·DEADLINE_EXCEEDED면 1회 재시도(소진 시 `[FcmSend : RetryExhausted]` ERROR), UNREGISTERED·INVALID_ARGUMENT 토큰은 발송 직후 삭제 |
@@ -124,7 +124,7 @@
 | CareInvitation | care_invitation | requestKey(UUID, UNIQUE), requesterMemberKey, targetMemberKey(받는 회원 — 대상자 추가 요청이면 wardMemberKey와 같음), wardMemberKey, careRole(항상 GUARDIAN), status(PENDING/ACCEPTED/REJECTED), createdAt. 만료 상태·컬럼 없음 |
 | GpsHistory | gps_histories | wardMemberKey, latitude, longitude, recordedAt(서버 수신 시각), accuracy, battery, speed(m/s, nullable), measuredAt(기기 측정 시각, nullable — null이면 시간 간격 신뢰 불가). 시각 컬럼은 모두 KST 저장 |
 | LocationSetting | location_settings | (wardMemberKey, caregiverMemberKey) UNIQUE — 보호자별 수신 주기, collectionIntervalSeconds(30/60/180, 기본 30) |
-| WardDeviceToken | ward_device_tokens | wardKey(UUID, UNIQUE), token(UUID, UNIQUE), createdAt, expiresAt(nullable, 현재 미사용 — 항상 NULL, 토큰은 만료되지 않음) |
+| WardDeviceToken | ward_device_tokens | wardKey(UUID, UNIQUE), token(엔티티 필드 `tokenHash` — 원문 UUID의 SHA-256 hex 64자, UNIQUE. V4에서 기존 평문 변환), createdAt, expiresAt(nullable, 현재 미사용 — 항상 NULL, 토큰은 만료되지 않음) |
 | MembersTermsAgreement | members_terms_agreements | memberKey(UNIQUE), termsServiceAgreedAt, termsPrivacyAgreedAt, termsLocationAgreedAt (가입 시 now()로 일괄 기록) |
 | MemberWithdrawal | member_withdrawal | memberKey, role, withdrawnAt. 탈퇴 이력(회원 행 삭제 후에도 남음). 인덱스 `idx_member_withdrawal_member_key`(V1) |
 | FcmDeviceToken | fcm_device_tokens | memberKey, careRole(컬럼명 `recipient_type`, GUARDIAN/WARD), token(512, UNIQUE), platform(ANDROID/IOS/WEB, nullable). 한 회원이 여러 기기 가능 |
@@ -137,7 +137,7 @@
 | Inquiry | inquiries | inquiryKey(UUID, UNIQUE), memberKey, category(4종), title(50), content(1000), status(WAITING/ANSWERED), answer(2000, nullable), answeredAt(nullable). 탈퇴 시 hard-delete. 인덱스 TODO `(member_key, inquiry_id DESC)`·`(status, inquiry_id)` (#20) |
 | SiteInquiry | site_inquiries | inquiryKey(UUID, UNIQUE), category(4종), title(50), content(1000), email(100), phone(20, nullable), isSecret, passwordHash(BCrypt, nullable), status(WAITING/ANSWERED), answer(2000, nullable), answeredAt(nullable). 회원과 무관. 인덱스 TODO `(status, site_inquiry_id)` |
 
-**회원 탈퇴 정리** (`MemberWithdrawalManager`, @Transactional): 비밀번호 확인 → `member_withdrawal` 기록 → 한 트랜잭션에서 hard-delete: `refresh_token`, `local_auth`, `oauth`, `members_terms_agreements`, `fcm_device_tokens`, `notification_settings`, 케어 관계·`designated_avatars`(`leaveAllCare`), `care_invitation`, `gps_histories`, `anomaly_detections`, `location_settings`, `safe_zones`, `safe_zone_states`, `ward_device_tokens`, `inquiries`, `members`. Redis는 `gps:latest`·`gps:display`·`device:battery`·`anomaly:ack`를 지운다. **남는 것**: `notifications`(#149 — 그 회원이 받은 알림함. 이상탐지·안심존·위험존·위치 수집 중단 알림은 `dataPayload`에 대상자 좌표가 들어 있다), `login_history`(미사용), Redis `deviceToken:{token}` 캐시(기술 부채 #24)
+**회원 탈퇴 정리** (`MemberWithdrawalManager`, @Transactional): 비밀번호 확인 → `member_withdrawal` 기록 → 한 트랜잭션에서 hard-delete: `refresh_token`, `local_auth`, `oauth`, `members_terms_agreements`, `fcm_device_tokens`, `notification_settings`, 케어 관계·`designated_avatars`(`leaveAllCare`), `care_invitation`, `gps_histories`, `anomaly_detections`, `location_settings`, `safe_zones`, `safe_zone_states`, `ward_device_tokens`, `inquiries`, `members`. Redis는 `gps:latest`·`gps:display`·`device:battery`·`anomaly:ack`를 지우고, 커밋 후 `deviceToken:{hash}`를 지운다(#323). **남는 것**: `notifications`(#149 — 그 회원이 받은 알림함. 이상탐지·안심존·위험존·위치 수집 중단 알림은 `dataPayload`에 대상자 좌표가 들어 있다), `login_history`(미사용), Redis `deviceToken:{token}` 캐시(기술 부채 #24)
 
 ## 케어 역할(CareRole) — 보호자-대상자 (#242)
 
@@ -209,7 +209,7 @@ sms:quota:{phone}              번호별 발송 횟수      TTL: 10분 (고정 �
 gps:latest:{memberKey}         GPS 최신 위치(원본)   TTL: 25시간  Gps JSON — 위치 수집 중단 판정(recordedAt). 부정확 좌표도 갱신해야 실내에서 오알림이 안 난다. 탈퇴 시 삭제
 gps:display:{memberKey}        GPS 표시용 최신 위치  TTL: 25시간  Gps JSON — SSE 폴링. 정확도·속도 판정 통과분만 저장, 다음 판정의 기준점. 기준점이 10분(서버 수신 시각) 넘게 지나면 속도 판정 없이 재설정. 탈퇴 시 삭제
 location:signal-lost:{memberKey}:{lastReceivedAt}  수집 중단 알림 중복 방지(SET NX)  TTL: 25시간
-deviceToken:{token}            Device Token 인증 캐시(값 wardKey)  TTL: 30일, 재발급 시 구 토큰 삭제. 탈퇴 시에는 지우지 않는다(#24)
+deviceToken:{tokenHash}        Device Token 인증 캐시(키는 SHA-256 hex, 값 wardKey)  TTL: 30일, 재발급·탈퇴 시 커밋 후 삭제(#323). V4 이전의 원문(36자) 키는 읽지 않는 잔재
 device:battery:{wardKey}       배터리 재알림 억제(hash) TTL: 1일, 억제 해제·탈퇴 시 삭제  { caregiverKey: lastNotifiedThreshold }
 anomaly:ack:{wardKey}          이상탐지 사건 보호자 확인(hash) TTL: 1일(알림마다 갱신), EVENT_END·탈퇴 시 삭제  { eventId, acknowledged }
 careRelationship::*            케어관계 캐시           TTL: 10분
@@ -529,10 +529,9 @@ AnomalyDetectionConsumer(수동 ACK)
 | 17 | 운영 API 인증이 공유 키 하나 | `AdminApiKeyFilter` | `/api/v1/admin/**`는 `X-Admin-Key` == `ADMIN_API_KEY` 상수 시간 비교만 한다. 운영자 식별·감사 로그·키 회전이 없고, 키가 비어 있으면 전부 401. 운영자 계정·권한이 필요해지면 교체 |
 | 18 | `NetworkUtils.getClientIp`가 조작 가능한 IP를 믿음 | `NetworkUtils` | X-Forwarded-For 첫 값을 우선한다. nginx는 `$proxy_add_x_forwarded_for`로 덧붙이기만 해서 첫 값은 클라이언트가 정한다. IP 기반 제한에는 `getProxiedClientIp`(X-Real-IP)를 쓴다. `AuthenticationExceptionHandler`에도 같은 로직이 중복돼 있다 |
 | 19 | 웹 문의 목록 페이징 없음 | `GET /api/v1/site/inquiries` | 전체를 내려주고 프론트가 6개씩 나눈다. 건수가 늘면 커서 페이징으로 바꿔야 한다 |
-| 20 | 엔티티 TODO 인덱스는 후보 목록 | `Inquiry`, `DesignatedAvatar`, `RefreshToken`, `Notification`, `AnomalyDetection`, `GpsHistory`, `SafeZone`, `SiteInquiry` | 데이터가 적어 seq scan으로 충분하므로 미리 만들지 않는다. dev 보조 인덱스는 `idx_gps_ward_recorded`·`idx_member_withdrawal_member_key`뿐이고, UNIQUE 키(`token`, `notification_key`, `inquiry_key` 등)는 제약 인덱스가 있다. 느린 쿼리(`log_slow_query` 500ms·Performance Insights)가 확인되면 해당 TODO를 마이그레이션으로 만든다(큰 테이블은 `CONCURRENTLY` + `executeInTransaction=false`). 먼저 지켜볼 후보: 알림함 커서 조회 `notifications(recipient_member_key, notification_id DESC)`. 단, `safe_zones(ward_member_key)`는 GPS 1건마다 조회되므로 우선 후보. `WardDeviceToken`·`MemberWithdrawal`의 TODO는 이미 UNIQUE·보조 인덱스가 있어 지워도 된다 |
+| 20 | 엔티티 TODO 인덱스는 후보 목록 | `Inquiry`, `DesignatedAvatar`, `RefreshToken`, `Notification`, `AnomalyDetection`, `GpsHistory`, `SafeZone`, `SiteInquiry` | 데이터가 적어 seq scan으로 충분하므로 미리 만들지 않는다. dev 보조 인덱스는 `idx_gps_ward_recorded`·`idx_member_withdrawal_member_key`뿐이고, UNIQUE 키(`token`, `notification_key`, `inquiry_key` 등)는 제약 인덱스가 있다. 느린 쿼리(`log_slow_query` 500ms·Performance Insights)가 확인되면 해당 TODO를 마이그레이션으로 만든다(큰 테이블은 `CONCURRENTLY` + `executeInTransaction=false`). 먼저 지켜볼 후보: 알림함 커서 조회 `notifications(recipient_member_key, notification_id DESC)`. 단, `safe_zones(ward_member_key)`는 GPS 1건마다 조회되므로 우선 후보. `MemberWithdrawal`의 TODO는 이미 보조 인덱스가 있어 지워도 된다 |
 | 22 | prod Flyway 미적용 | `application-prod.yml` | `spring.flyway.enabled: false`. prod 전환 시 dev처럼 스키마를 대조하고 `baseline-on-migrate`·`baseline-version: 1`을 켠다 |
 | 23 | `gps_histories` 월 파티션 수동 생성 | `db/migration` | `recorded_at` 월별 RANGE 파티션이 2026_08~2027_05 + default까지 있다(2026_12~2027_05는 V3, #320). **2027-06-01 전에 다음 파티션을 마이그레이션으로 추가해야 한다** — 안 하면 그 뒤 GPS가 default 파티션으로 들어가고, default에 해당 범위 행이 생기면 그 월 파티션 생성이 실패해 행 이동이 필요해진다. 자동 생성 수단(배치·pg_partman) 결정 필요 |
-| 24 | **탈퇴한 대상자의 Device Token이 최대 30일 유효** | `MemberWithdrawalManager` | 탈퇴 시 `ward_device_tokens` 행은 지우지만 `deviceToken:{token}` Redis 캐시는 비우지 않는다. `DeviceTokenAuthFilter`가 캐시를 먼저 보므로 TTL(30일) 동안 탈퇴 회원 키로 GPS 수신이 통과한다 |
 | 25 | SMS 인증코드 오답 횟수 제한 없음 | `PhoneVerificationService.verifyCode` | 발송은 번호당 10분 5회(`SmsRateLimitValidator`)로 막지만, 검증은 틀려도 `phone:verify:{phone}` 키를 지우거나 횟수를 세지 않는다. 6자리 코드 하나를 TTL 5분 동안 무제한으로 맞혀 볼 수 있다. 개선안: 오답 N회 시 코드 삭제 |
 | 26 | 로컬 로그인 시도 제한 없음 | `LocalAuthService` | 계정·IP별 실패 횟수 제한·잠금이 없다 |
 | 27 | Refresh Token에 jti 없음 | `JwtGenerator` | 같은 회원·같은 초에 두 번 발급하면 토큰 문자열이 같아 `refresh_token.token` UNIQUE 위반 가능(코드상 추정, 재현 안 함) |

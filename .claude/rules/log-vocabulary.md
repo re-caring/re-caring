@@ -29,6 +29,7 @@
 | `InquiryAnswerAlert` | 1:1 문의 답변 알림 | `InquiryNotificationListener` |
 | `NotificationFeedback` | 알림 정확도 피드백 | `NotificationFeedbackManager` |
 | `FcmSend` | FCM 푸시 전송 | `FirebaseFcmClient` |
+| `DeviceTokenCache` | Device Token 인증 캐시 무효화 | `DeviceTokenCacheEvictListener` |
 | `CareInvitationResend` | 케어 초대 재전송 간격 제한 | `CareInvitationResendLimiter` |
 | `CareRelationship` | 케어 관계 변경 | `CareRelationshipManager` |
 | `MemberWithdrawal` | 회원 탈퇴 | `MemberWithdrawalManager` |

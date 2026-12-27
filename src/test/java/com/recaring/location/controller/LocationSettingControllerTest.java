@@ -3,7 +3,6 @@ package com.recaring.location.controller;
 import com.recaring.care.fixture.CareFixture;
 import com.recaring.device.fixture.DeviceFixture;
 import com.recaring.care.dataaccess.repository.CareRelationshipRepository;
-import com.recaring.device.dataaccess.entity.WardDeviceToken;
 import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
 import com.recaring.location.dataaccess.repository.LocationSettingRepository;
 import com.recaring.location.fixture.LocationFixture;
@@ -54,9 +53,8 @@ class LocationSettingControllerTest extends AbstractIntegrationTest {
         careRelationshipRepository.save(
                 CareFixture.createGuardianRelationship(ward.getMemberKey(), coGuardian.getMemberKey()));
 
-        WardDeviceToken deviceToken = wardDeviceTokenRepository.save(
-                DeviceFixture.createDeviceToken(ward.getMemberKey()));
-        wardDeviceToken = deviceToken.getToken();
+        wardDeviceToken = DeviceFixture.newRawToken();
+        wardDeviceTokenRepository.save(DeviceFixture.createDeviceToken(ward.getMemberKey(), wardDeviceToken));
     }
 
     @AfterEach

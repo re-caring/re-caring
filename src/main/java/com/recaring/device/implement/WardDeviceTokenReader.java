@@ -1,6 +1,7 @@
 package com.recaring.device.implement;
 
 import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.vo.DeviceTokenHash;
 import com.recaring.support.exception.AppException;
 import com.recaring.support.exception.ErrorType;
 import lombok.RequiredArgsConstructor;
@@ -19,21 +20,24 @@ public class WardDeviceTokenReader {
     private final WardDeviceTokenRepository wardDeviceTokenRepository;
     private final StringRedisTemplate stringRedisTemplate;
 
-    public String getByToken(String token) {
-        String cached = stringRedisTemplate.opsForValue().get(KEY_PREFIX + token);
+    public String getByToken(String rawToken) {
+        DeviceTokenHash tokenHash = DeviceTokenHash.of(rawToken);
+        String cacheKey = KEY_PREFIX + tokenHash.value();
+
+        String cached = stringRedisTemplate.opsForValue().get(cacheKey);
         if (cached != null) {
             return cached;
         }
 
-        String wardKey = wardDeviceTokenRepository.findByToken(token)
+        String wardKey = wardDeviceTokenRepository.findByTokenHash(tokenHash.value())
                 .map(entity -> entity.getWardKey())
                 .orElseThrow(() -> new AppException(ErrorType.INVALID_DEVICE_TOKEN));
 
-        stringRedisTemplate.opsForValue().set(KEY_PREFIX + token, wardKey, TTL);
+        stringRedisTemplate.opsForValue().set(cacheKey, wardKey, TTL);
         return wardKey;
     }
 
-    public void evict(String token) {
-        stringRedisTemplate.delete(KEY_PREFIX + token);
+    public void evict(DeviceTokenHash tokenHash) {
+        stringRedisTemplate.delete(KEY_PREFIX + tokenHash.value());
     }
 }

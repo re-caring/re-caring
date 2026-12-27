@@ -7,7 +7,7 @@ import com.recaring.auth.implement.local.LocalAuthAuthenticator;
 import com.recaring.auth.vo.Password;
 import com.recaring.care.implement.CareInvitationWriter;
 import com.recaring.care.implement.CareRelationshipManager;
-import com.recaring.device.dataaccess.repository.WardDeviceTokenRepository;
+import com.recaring.device.implement.WardDeviceTokenManager;
 import com.recaring.inquiry.implement.InquiryManager;
 import com.recaring.location.dataaccess.repository.LocationSettingRepository;
 import com.recaring.location.implement.detection.AnomalyAcknowledgementManager;
@@ -49,13 +49,13 @@ public class MemberWithdrawalManager {
     private final AnomalyAcknowledgementManager anomalyAcknowledgementManager;
     private final SafeZoneStateManager safeZoneStateManager;
     private final InquiryManager inquiryManager;
+    private final WardDeviceTokenManager wardDeviceTokenManager;
 
     private final LocalAuthRepository localAuthRepository;
     private final OAuthRepository oAuthRepository;
     private final FcmDeviceTokenRepository fcmDeviceTokenRepository;
     private final NotificationSettingRepository notificationSettingRepository;
     private final LocationSettingRepository locationSettingRepository;
-    private final WardDeviceTokenRepository wardDeviceTokenRepository;
 
     @Transactional
     public void withdraw(String memberKey, Password password) {
@@ -78,7 +78,7 @@ public class MemberWithdrawalManager {
         locationSettingRepository.deleteByMemberKey(memberKey);
         safeZoneWriter.deleteByWardMemberKey(memberKey);
         safeZoneStateManager.delete(memberKey);
-        wardDeviceTokenRepository.deleteByWardKey(memberKey);
+        wardDeviceTokenManager.deleteByWardKey(memberKey);
         inquiryManager.deleteByMemberKey(memberKey);
 
         memberWriter.deleteByMemberKey(memberKey);
